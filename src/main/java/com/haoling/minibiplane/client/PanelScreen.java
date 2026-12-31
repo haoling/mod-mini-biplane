@@ -1,0 +1,148 @@
+package com.haoling.minibiplane.client;
+
+import com.haoling.minibiplane.MiniBiplaneEntity;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+
+/** B787 の操作パネル（MCP）風の画面。開いている間も飛び続ける。 */
+public class PanelScreen extends Screen {
+    private static final int W = 254, H = 68;
+    private static final int PANEL = 0xE03A3F46, EDGE = 0xFF60676F, WINDOW = 0xFF101214, DIGIT = 0xFFF2F2F2, LABEL = 0xFFC8CDD2, LIT = 0xFF40FF70, UNLIT = 0xFF565C63, HOVER = 0xFF6E757D;
+
+    private record Dial(int x, String label, IntSupplier value, IntConsumer change, Runnable sync) {
+    }
+
+    private record Key(int x, int y, int w, String label, BooleanSupplier lit, BooleanSupplier enabled, Runnable press) {
+    }
+
+    private final MiniBiplaneEntity plane;
+    private final Autopilot ap;
+    private final List<Dial> dials = new ArrayList<>();
+    private final List<Key> keys = new ArrayList<>();
+    private int left, top;
+
+    public PanelScreen(MiniBiplaneEntity plane) {
+        super(Component.translatable("minibiplane.panel"));
+        this.plane = plane;
+        ap = Autopilot.of(plane);
+        dials.add(new Dial(62, "SPEED", () -> ap.speed, d -> ap.speed = Mth.clamp(ap.speed + d, Autopilot.MIN_SPEED, Autopilot.MAX_SPEED), () -> ap.speed = ap.currentSpeed()));
+        dials.add(new Dial(126, "HEADING", () -> ap.heading, d -> ap.heading = Math.floorMod(ap.heading + d, 360), () -> ap.heading = ap.currentHeading()));
+        dials.add(new Dial(190, "ALTITUDE", () -> ap.altitude, d -> ap.altitude = Mth.clamp(ap.altitude + d, Autopilot.MIN_ALTITUDE, Autopilot.MAX_ALTITUDE), () -> ap.altitude = ap.currentAltitude()));
+        keys.add(new Key(8, 20, 44, "A/P", ap::engaged, () -> true, ap::toggleAll));
+        keys.add(new Key(62, 44, 56, "A/T", () -> ap.holdSpeed, () -> true, ap::toggleSpeed));
+        keys.add(new Key(126, 44, 56, "HDG", () -> ap.holdHeading, () -> true, ap::toggleHeading));
+        keys.add(new Key(190, 44, 56, "ALT", () -> ap.holdAltitude, () -> true, ap::toggleAltitude));
+        keys.add(new Key(8, 44, 44, "TO", () -> ap.takeoff, ap::canTakeoff, ap::startTakeoff));
+    }
+
+    @Override
+    protected void init() {
+        left = (width - W) / 2;
+        top = 6;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void tick() {
+        if (minecraft.player == null || minecraft.player.getVehicle() != plane) {
+            onClose();
+        }
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        // 外の景色と HUD を見ながら操作するので、暗くもぼかしもしない
+    }
+
+    private static final int DIAL_Y = 18, DIAL_W = 56, DIAL_H = 20;
+
+    private boolean over(double mx, double my, int x, int y, int w, int h) {
+        return mx >= left + x && mx < left + x + w && my >= top + y && my < top + y + h;
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        super.render(g, mouseX, mouseY, partial);
+        g.fill(left - 1, top - 1, left + W + 1, top + H + 1, EDGE);
+        g.fill(left, top, left + W, top + H, PANEL);
+        for (Dial d : dials) {
+            boolean hover = over(mouseX, mouseY, d.x, DIAL_Y, DIAL_W, DIAL_H);
+            g.drawCenteredString(font, d.label, left + d.x + DIAL_W / 2, top + 6, LABEL);
+            g.fill(left + d.x - 1, top + DIAL_Y - 1, left + d.x + DIAL_W + 1, top + DIAL_Y + DIAL_H + 1, hover ? LIT : EDGE);
+            g.fill(left + d.x, top + DIAL_Y, left + d.x + DIAL_W, top + DIAL_Y + DIAL_H, WINDOW);
+            String value = d.label.equals("HEADING") ? String.format("%03d", d.value.getAsInt()) : Integer.toString(d.value.getAsInt());
+            g.drawCenteredString(font, value, left + d.x + DIAL_W / 2, top + DIAL_Y + 6, DIGIT);
+            g.drawCenteredString(font, "-", left + d.x + 6, top + DIAL_Y + 6, LABEL);
+            g.drawCenteredString(font, "+", left + d.x + DIAL_W - 6, top + DIAL_Y + 6, LABEL);
+        }
+        for (Key k : keys) {
+            boolean enabled = k.enabled.getAsBoolean();
+            boolean hover = enabled && over(mouseX, mouseY, k.x, k.y, k.w, 16);
+            g.fill(left + k.x, top + k.y, left + k.x + k.w, top + k.y + 16, hover ? HOVER : UNLIT);
+            boolean lit = k.lit.getAsBoolean();
+            g.fill(left + k.x + 4, top + k.y + 12, left + k.x + k.w - 4, top + k.y + 14, lit ? LIT : WINDOW);
+            g.drawCenteredString(font, k.label, left + k.x + k.w / 2, top + k.y + 2, enabled || lit ? DIGIT : 0xFF85898E);
+        }
+        int half = font.width(Component.translatable("minibiplane.panel.help")) / 2 + 4;
+        g.fill(width / 2 - half, top + H + 2, width / 2 + half, top + H + 16, 0xB0000000);
+        g.drawCenteredString(font, Component.translatable("minibiplane.panel.help"), width / 2, top + H + 5, DIGIT);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+        for (Dial d : dials) {
+            if (dy != 0 && over(mx, my, d.x, DIAL_Y, DIAL_W, DIAL_H)) {
+                turn(d, dy > 0 ? 1 : -1);
+                return true;
+            }
+        }
+        return super.mouseScrolled(mx, my, dx, dy);
+    }
+
+    private static void turn(Dial d, int step) {
+        d.change.accept(hasShiftDown() ? step * 10 : step);
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        for (Dial d : dials) {
+            if (over(mx, my, d.x, DIAL_Y, DIAL_W, DIAL_H)) {
+                if (button == 1) {
+                    d.sync.run();
+                } else if (mx < left + d.x + 14) {
+                    turn(d, -1);
+                } else if (mx >= left + d.x + DIAL_W - 14) {
+                    turn(d, 1);
+                }
+                return true;
+            }
+        }
+        for (Key k : keys) {
+            if (button == 0 && over(mx, my, k.x, k.y, k.w, 16)) {
+                if (k.enabled.getAsBoolean()) {
+                    k.press.run();
+                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
+                }
+                return true;
+            }
+        }
+        if (button == 1) {
+            // 右クリックで開くので、外側の右クリックで閉じる
+            onClose();
+            return true;
+        }
+        return super.mouseClicked(mx, my, button);
+    }
+}

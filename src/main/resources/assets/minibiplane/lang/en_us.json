@@ -2,5 +2,9 @@
   "entity.minibiplane.mini_biplane": "Mini Biplane",
   "item.minibiplane.mini_biplane": "Mini Biplane",
   "item.minibiplane.mini_biplane.description": "A one-block-long biplane. You shrink while riding it and grow back when you get off.",
-  "minibiplane.no_room": "There is not enough room to get off here"
+  "minibiplane.no_room": "There is not enough room to get off here",
+  "minibiplane.panel": "Autopilot",
+  "minibiplane.ap_off": "Autopilot disengaged",
+  "minibiplane.panel.help": "Scroll on a number to change it (Shift: by 10). Right-click a number to use the current value.",
+  "minibiplane.board": "Right-click: autopilot panel   %s: get off"
 }

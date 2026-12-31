@@ -12,7 +12,7 @@
     "pushSpeed": 0.012,
     "glideFactor": 0.05,
     "driftDrag": 0.01,
-    "lift": 0.37,
+    "lift": 0.5,
     "rollFactor": 45.0,
     "groundPitch": 4.0,
     "wind": 0.025,
@@ -63,7 +63,8 @@
       {
         "x": 0.0,
         "y": 0.07125,
-        "z": -0.114
+        "z": -0.114,
+        "cameraOffsetY": 0.095
       }
     ]
   ],

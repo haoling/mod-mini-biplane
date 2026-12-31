@@ -8,7 +8,8 @@ import json, sys
 
 SCALE = 0.19          # 元の全長 約5.4 ブロック → 約1 ブロック
 ENGINE_SPEED = 0.0111 # 水平飛行で秒速 約5.4 ブロック
-LIFT = 0.37           # 遅くても浮くように、速さに反比例して上げる
+LIFT = 0.5            # 時速 110 km（換算）でも水平に飛べるように上げる
+CAMERA_UP = 0.5       # 一人称の目の高さを上げる量（縮める前のブロック）
 
 d = json.load(open(sys.argv[1]))
 d["properties"]["engineSpeed"] = ENGINE_SPEED
@@ -22,4 +23,7 @@ for group in (d["boundingBoxes"], d["trails"], *d["passengerPositions"]):
         for k in ("x", "y", "z", "width", "height", "size"):
             if k in e:
                 e[k] = round(e[k] * SCALE, 5)
+# 一人称で、エンジンと上の翼ごしに前が見えるよう、目の位置を上げる
+for seat in d["passengerPositions"][0]:
+    seat["cameraOffsetY"] = round(CAMERA_UP * SCALE, 5)
 json.dump(d, open(sys.argv[2], "w"), indent=2)
