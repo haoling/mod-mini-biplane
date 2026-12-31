@@ -1,0 +1,6 @@
+{
+  "entity.minibiplane.mini_biplane": "小さな複葉機",
+  "item.minibiplane.mini_biplane": "小さな複葉機",
+  "item.minibiplane.mini_biplane.description": "長さ1ブロックの複葉機。乗ると体が小さくなり、降りると元に戻る。",
+  "minibiplane.no_room": "ここは狭くて降りられません。広い場所で降りてください"
+}

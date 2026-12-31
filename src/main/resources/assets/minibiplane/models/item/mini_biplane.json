@@ -1,0 +1,5 @@
+{
+  "parent": "item/generated",
+  "textures": { "layer0": "immersive_aircraft:item/biplane" },
+  "display": { "gui": { "scale": [0.65, 0.65, 0.65] } }
+}

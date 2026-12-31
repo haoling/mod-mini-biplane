@@ -1,0 +1,6 @@
+{
+  "entity.minibiplane.mini_biplane": "Mini Biplane",
+  "item.minibiplane.mini_biplane": "Mini Biplane",
+  "item.minibiplane.mini_biplane.description": "A one-block-long biplane. You shrink while riding it and grow back when you get off.",
+  "minibiplane.no_room": "There is not enough room to get off here"
+}

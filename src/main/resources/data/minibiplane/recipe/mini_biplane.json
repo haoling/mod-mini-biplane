@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["HEP"],
+  "key": {
+    "H": { "item": "immersive_aircraft:hull" },
+    "E": { "item": "immersive_aircraft:engine" },
+    "P": { "item": "immersive_aircraft:propeller" }
+  },
+  "result": { "id": "minibiplane:mini_biplane" }
+}
