@@ -27,5 +27,5 @@
   "minibiplane.runway.help": "Right-click: lay ahead of you. Sneak + right-click: change length",
   "minibiplane.runway.uneven": "%s spots are not flat and clear (e.g. X %s / Y %s / Z %s)",
   "minibiplane.runway.denied": "You can't build here",
-  "minibiplane.runway.built": "Runway built. Right-click it to edit the ILS"
+  "minibiplane.runway.built": "Runway built. Sneak + right-click it with empty hands to edit the ILS"
 }

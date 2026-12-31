@@ -27,5 +27,5 @@
   "minibiplane.runway.help": "右クリック: 向いている方へ敷く　しゃがんで右クリック: 長さを変える",
   "minibiplane.runway.uneven": "平らに空いていない所が %s か所あります（X %s / Y %s / Z %s など）",
   "minibiplane.runway.denied": "ここには敷けません",
-  "minibiplane.runway.built": "滑走路を敷きました。右クリックで ILS の名前などを変えられます"
+  "minibiplane.runway.built": "滑走路を敷きました。素手でしゃがんで右クリックすると、ILS の名前などを変えられます"
 }
