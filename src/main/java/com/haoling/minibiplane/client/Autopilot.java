@@ -4,9 +4,15 @@ import com.haoling.minibiplane.MiniBiplaneEntity;
 import immersive_aircraft.client.AircraftInput;
 import immersive_aircraft.client.KeyBindings;
 import immersive_aircraft.item.upgrade.VehicleStat;
+import com.haoling.minibiplane.VorStation;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 
 /** 速度・方位・高度を保つオートパイロットと自動離陸。操縦者のクライアントだけで動く。 */
 public final class Autopilot {
@@ -20,12 +26,24 @@ public final class Autopilot {
     /** 上昇・降下の速さの上限（ブロック/秒）。 */
     private static final double MAX_CLIMB = 1.5;
 
+    /** この距離まで近づいたら、局の上を通ったとみなして次へ向かう。 */
+    private static final double PASS_DISTANCE = 12;
+    /** 最後の局の周りを回る半径。 */
+    private static final double HOLD_RADIUS = 40;
+
     private static Autopilot current;
 
     private final MiniBiplaneEntity plane;
     public int speed = MAX_SPEED, heading, altitude = 200;
     public boolean holdSpeed, holdHeading, holdAltitude, takeoff;
     public float inputX, inputZ;
+
+    /** 順に向かう局の場所。先頭が今の行き先。 */
+    public final List<BlockPos> route = new ArrayList<>();
+    /** nav: 局へ向かって飛ぶ。holding: 最後の局の周りを回っている。 */
+    public boolean nav, holding;
+    /** 今の区間のコース（yaw）。局を受信できない間は、この向きに飛ぶ。 */
+    private float legYaw;
 
     private float takeoffYaw;
     private double takeoffY;
@@ -74,7 +92,9 @@ public final class Autopilot {
     }
 
     public void toggleHeading() {
-        holdHeading = !holdHeading;
+        // 局へ向かっているときは、今の向きを保つ飛び方に替える
+        holdHeading = nav || !holdHeading;
+        nav = false;
         takeoff = false;
     }
 
@@ -92,6 +112,7 @@ public final class Autopilot {
         }
         heading = currentHeading();
         altitude = currentAltitude();
+        nav = false;
         holdSpeed = holdHeading = holdAltitude = true;
         throttle = plane.getEngineTarget();
         throttleTrim = 0;
@@ -99,7 +120,88 @@ public final class Autopilot {
     }
 
     public void disengage() {
-        holdSpeed = holdHeading = holdAltitude = takeoff = false;
+        holdSpeed = holdHeading = holdAltitude = takeoff = nav = false;
+    }
+
+    /** 今の行き先。無ければ null。 */
+    @Nullable
+    public VorStation station() {
+        return route.isEmpty() ? null : VorClient.at(route.getFirst());
+    }
+
+    public boolean received(VorStation station) {
+        return station.receivedAt(plane.getX(), plane.getY(), plane.getZ());
+    }
+
+    /** 今のコースに対して、局が何度ずれて見えるか。右にずれていれば正。 */
+    public float deviation(VorStation station) {
+        return Mth.wrapDegrees(station.yawFrom(plane.getX(), plane.getZ()) - legYaw);
+    }
+
+    public void addToRoute(VorStation station) {
+        if (route.isEmpty() || !route.getLast().equals(station.pos())) {
+            route.add(station.pos());
+            holding = false;
+            if (route.size() == 1) {
+                legYaw = station.yawFrom(plane.getX(), plane.getZ());
+            }
+        }
+    }
+
+    public void clearRoute() {
+        route.clear();
+        nav = holding = false;
+    }
+
+    /** NAV ボタン。入れたときは、今の場所から最初の局へまっすぐ向かう。 */
+    public void toggleNav() {
+        if (nav) {
+            nav = false;
+            return;
+        }
+        VorStation station = station();
+        if (station != null) {
+            nav = holdHeading = true;
+            holding = false;
+            // 受信できないうちは局の方向が分からないので、今の向きのまま飛ぶ
+            legYaw = received(station) ? station.yawFrom(plane.getX(), plane.getZ()) : plane.getYRot();
+        }
+    }
+
+    /** 局へ向かうための向き。通り過ぎたら次の局へ、最後の局ならその周りを回る。 */
+    private float navigate() {
+        // 壊された局は飛ばす
+        while (!route.isEmpty() && station() == null) {
+            route.removeFirst();
+            holding = false;
+        }
+        VorStation station = station();
+        if (station == null) {
+            nav = false;
+            return plane.getYRot();
+        }
+        if (!received(station)) {
+            return legYaw;
+        }
+        double distance = station.distance(plane.getX(), plane.getZ());
+        if (!holding && distance < PASS_DISTANCE) {
+            if (route.size() > 1) {
+                route.removeFirst();
+                VorStation next = station();
+                if (next != null) {
+                    // 次の区間のコースは、地図のように局から局への方位で決まる
+                    legYaw = next.yawFrom(station.pos().getX() + 0.5, station.pos().getZ() + 0.5);
+                }
+                return legYaw;
+            }
+            holding = true;
+        }
+        float bearing = station.yawFrom(plane.getX(), plane.getZ());
+        if (holding) {
+            // 局を右に見て回る。遠ければ内へ、近ければ外へ向きを足す
+            return bearing - 90 + (float) Mth.clamp((distance - HOLD_RADIUS) * 3, -60, 60);
+        }
+        return bearing;
     }
 
     public boolean canTakeoff() {
@@ -142,7 +244,16 @@ public final class Autopilot {
         if (takeoff && plane.getY() > takeoffY + 6) {
             takeoff = false;
         }
-        inputX = holdHeading ? steer(takeoff ? takeoffYaw : heading - 180) : x;
+        if (!holdHeading) {
+            nav = false;
+        }
+        float yaw = heading - 180;
+        if (nav && !takeoff) {
+            yaw = navigate();
+            // NAV を切ったときに今の向きを保てるよう、選んだ方位も合わせておく
+            heading = Math.floorMod(Math.round(yaw + 180), 360);
+        }
+        inputX = holdHeading ? steer(takeoff ? takeoffYaw : yaw) : x;
         inputZ = holdAltitude ? climb() : z;
         if (holdSpeed) {
             driveThrottle();

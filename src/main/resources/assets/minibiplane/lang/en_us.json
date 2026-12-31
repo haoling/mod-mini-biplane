@@ -6,5 +6,12 @@
   "minibiplane.panel": "Autopilot",
   "minibiplane.ap_off": "Autopilot disengaged",
   "minibiplane.panel.help": "Scroll on a number to change it (Shift: by 10). Right-click a number to use the current value.",
-  "minibiplane.board": "Right-click: autopilot panel   %s: get off"
+  "minibiplane.board": "Right-click: autopilot panel   %s: get off",
+  "block.minibiplane.vor": "VOR",
+  "minibiplane.vor.name": "Name",
+  "minibiplane.vor.frequency": "Frequency",
+  "minibiplane.vor.others": "Nearby VORs",
+  "minibiplane.vor.alone": "No other VORs yet",
+  "minibiplane.vor.course": "Course %s   Distance %s",
+  "minibiplane.panel.no_vor": "No VOR"
 }

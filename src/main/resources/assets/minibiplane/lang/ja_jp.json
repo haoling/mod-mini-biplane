@@ -6,5 +6,12 @@
   "minibiplane.panel": "オートパイロット",
   "minibiplane.ap_off": "オートパイロット解除",
   "minibiplane.panel.help": "数字の上でホイール: 変更（Shift で10ずつ）　数字を右クリック: 今の値に合わせる",
-  "minibiplane.board": "右クリックで操作パネル　%sで降りる"
+  "minibiplane.board": "右クリックで操作パネル　%sで降りる",
+  "block.minibiplane.vor": "VOR",
+  "minibiplane.vor.name": "名前",
+  "minibiplane.vor.frequency": "周波数",
+  "minibiplane.vor.others": "近くの VOR",
+  "minibiplane.vor.alone": "ほかの VOR はまだありません",
+  "minibiplane.vor.course": "方位 %s　距離 %s",
+  "minibiplane.panel.no_vor": "VOR なし"
 }

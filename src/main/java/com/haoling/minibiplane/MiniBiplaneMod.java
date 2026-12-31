@@ -6,10 +6,15 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -33,15 +38,23 @@ public final class MiniBiplaneMod {
     public static final DeferredItem<Item> MINI_BIPLANE_ITEM = ITEMS.register("mini_biplane",
             () -> new AircraftItem(new Item.Properties().stacksTo(1), level -> new MiniBiplaneEntity(MINI_BIPLANE.get(), level)));
 
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MOD_ID);
+    public static final DeferredBlock<VorBlock> VOR = BLOCKS.registerBlock("vor", VorBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ).strength(1.5f, 6.0f).sound(SoundType.METAL).noOcclusion());
+    public static final DeferredItem<BlockItem> VOR_ITEM = ITEMS.registerSimpleBlockItem(VOR);
+
     private static final ResourceKey<net.minecraft.world.item.CreativeModeTab> AIRCRAFT_TAB = ResourceKey.create(
             Registries.CREATIVE_MODE_TAB, ResourceLocation.fromNamespaceAndPath("immersive_aircraft", "immersive_aircraft"));
 
     public MiniBiplaneMod(IEventBus bus) {
         ENTITIES.register(bus);
+        BLOCKS.register(bus);
         ITEMS.register(bus);
+        bus.addListener(VorNetwork::register);
         bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey().equals(AIRCRAFT_TAB)) {
                 event.accept(MINI_BIPLANE_ITEM);
+                event.accept(VOR_ITEM);
             }
         });
     }

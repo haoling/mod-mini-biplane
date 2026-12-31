@@ -2,6 +2,7 @@ package com.haoling.minibiplane.client;
 
 import com.haoling.minibiplane.MiniBiplaneEntity;
 import com.haoling.minibiplane.MiniBiplaneMod;
+import com.haoling.minibiplane.VorStation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.DeltaTracker;
@@ -85,6 +86,7 @@ public final class FlightHud {
         pitchLadder(yaw, pitch);
         flightPath(v);
         compass(heading, ap.heading, ap.holdHeading);
+        navigation(plane, ap, heading, partial);
         String pitchText = String.format("PITCH %+d", Math.round(pitch));
         text(pitchText, cx - 0.15F * h - textWidth(pitchText), cy + 0.235F * h);
 
@@ -96,12 +98,60 @@ public final class FlightHud {
     private void annunciators(MiniBiplaneEntity plane, Autopilot ap) {
         float y = cy - 0.33F * h, gap = 0.075F * h;
         centered(ap.holdSpeed ? "SPD" : "--", cx - 2 * gap, y);
-        centered(ap.takeoff ? "TO" : ap.holdHeading ? "HDG" : "--", cx, y);
+        centered(ap.takeoff ? "TO" : ap.nav ? ap.holding ? "HOLD" : "VOR" : ap.holdHeading ? "HDG" : "--", cx, y);
         centered(!ap.holdAltitude ? "--" : Math.abs(plane.getY() - ap.altitude) < 1.5 ? "ALT" : "V/S", cx + 2 * gap, y);
         line(cx - gap, y - 0.018F * h, cx - gap, y + 0.018F * h);
         line(cx + gap, y - 0.018F * h, cx + gap, y + 0.018F * h);
         String status = plane.getFuelUtilization() <= 0 ? "NO FUEL" : plane.isFuelLow() ? "FUEL LOW" : ap.engaged() ? "A/P" : "";
         centered(status, cx, y + 0.045F * h);
+    }
+
+    /** 選んだ局の名前・距離・コースのずれと、局の方向。受信できない間は名前だけ出す。 */
+    private void navigation(MiniBiplaneEntity plane, Autopilot ap, float heading, float partial) {
+        VorStation s = ap.station();
+        if (s == null) {
+            return;
+        }
+        float x = cx - 0.36F * h, y = cy - 0.3F * h;
+        boolean received = ap.received(s);
+        side(s.name() + " " + s.frequencyText(), x, y, 1);
+        side(received ? "DME " + Math.round(s.distance(plane.getX(), plane.getZ())) + "m" : "NO SIGNAL", x, y + 0.03F * h, 1);
+        if (!received) {
+            return;
+        }
+        // 方位盤の上の、局を指す矢印
+        float rel = Mth.wrapDegrees(s.yawFrom(plane.getX(), plane.getZ()) + 180 - heading), r = 0.125F * h, y0 = cy + 0.19F * h + r;
+        if (Math.abs(rel) <= 62) {
+            float sin = Mth.sin(rel * Mth.DEG_TO_RAD), cos = Mth.cos(rel * Mth.DEG_TO_RAD), a = r - 0.055F * h, b = r - 0.085F * h, k = 0.008F * h;
+            line(cx + a * sin, y0 - a * cos, cx + b * sin, y0 - b * cos);
+            line(cx + a * sin, y0 - a * cos, cx + (a - k) * sin + k * cos, y0 - (a - k) * cos + k * sin);
+            line(cx + a * sin, y0 - a * cos, cx + (a - k) * sin - k * cos, y0 - (a - k) * cos - k * sin);
+        }
+        // 局の場所。景色と重なる位置にひし形を描く
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 to = Vec3.atCenterOf(s.pos()).subtract(eye);
+        float[] p = to.lengthSqr() < 1 ? null : project(to.normalize());
+        if (p != null && Math.abs(p[0] - cx) < 0.34F * h && p[1] > cy - 0.27F * h && p[1] < cy + 0.1F * h) {
+            float d = 0.012F * h;
+            line(p[0] - d, p[1], p[0], p[1] - d);
+            line(p[0], p[1] - d, p[0] + d, p[1]);
+            line(p[0] + d, p[1], p[0], p[1] + d);
+            line(p[0], p[1] + d, p[0] - d, p[1]);
+            centered(s.name(), p[0], p[1] + 0.028F * h);
+        }
+        // コースのずれ（CDI）。点 1 つが 5 度で、本物と同じく 10 度で振り切る
+        if (!ap.holding) {
+            float dot = 0.035F * h, yy = cy + 0.125F * h;
+            for (int i = -2; i <= 2; i++) {
+                float at = cx + i * dot, k = i == 0 ? 0.008F * h : 0.003F * h;
+                line(at, yy - k, at, yy + k);
+            }
+            float at = cx + Mth.clamp(ap.deviation(s) / 5, -2, 2) * dot, k = 0.006F * h;
+            line(at - k, yy, at, yy - k);
+            line(at, yy - k, at + k, yy);
+            line(at + k, yy, at, yy + k);
+            line(at, yy + k, at - k, yy);
+        }
     }
 
     /** 機首の向き。中央がへこんだ翼の形。視点を横に向けると一緒に外れていく。 */
@@ -163,7 +213,7 @@ public final class FlightHud {
     }
 
     private boolean inside(float[] p) {
-        return Math.abs(p[0] - cx) < 0.3F * h && p[1] > cy - 0.27F * h && p[1] < cy + 0.15F * h;
+        return Math.abs(p[0] - cx) < 0.3F * h && p[1] > cy - 0.27F * h && p[1] < cy + 0.1F * h;
     }
 
     /** 水平線と、その上の方位（10 度単位）。機体の傾きに合わせて傾く。 */

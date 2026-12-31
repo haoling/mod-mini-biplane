@@ -1,11 +1,13 @@
 package com.haoling.minibiplane.client;
 
 import com.haoling.minibiplane.MiniBiplaneEntity;
+import com.haoling.minibiplane.VorStation;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -14,7 +16,7 @@ import java.util.function.IntSupplier;
 
 /** B787 の操作パネル（MCP）風の画面。開いている間も飛び続ける。 */
 public class PanelScreen extends Screen {
-    private static final int W = 254, H = 68;
+    private static final int W = 254, H = 110;
     private static final int PANEL = 0xE03A3F46, EDGE = 0xFF60676F, WINDOW = 0xFF101214, DIGIT = 0xFFF2F2F2, LABEL = 0xFFC8CDD2, LIT = 0xFF40FF70, UNLIT = 0xFF565C63, HOVER = 0xFF6E757D;
 
     private record Dial(int x, String label, IntSupplier value, IntConsumer change, Runnable sync) {
@@ -29,18 +31,38 @@ public class PanelScreen extends Screen {
     private final List<Key> keys = new ArrayList<>();
     private int left, top;
 
+    /** 局を選ぶ窓。飛んでいるうちに近い順が入れ替わっても選択が動かないよう、開いたときの順で覚える。 */
+    private static final int VOR_X = 8, VOR_Y = 68, VOR_W = 114;
+    private List<VorStation> stations = List.of();
+    private int index;
+
+    @Nullable
+    private VorStation selected() {
+        return stations.isEmpty() ? null : VorClient.at(stations.get(Math.floorMod(index, stations.size())).pos());
+    }
+
     public PanelScreen(MiniBiplaneEntity plane) {
         super(Component.translatable("minibiplane.panel"));
         this.plane = plane;
         ap = Autopilot.of(plane);
+        stations = VorClient.nearest(plane.getX(), plane.getZ());
         dials.add(new Dial(62, "SPEED", () -> ap.speed, d -> ap.speed = Mth.clamp(ap.speed + d, Autopilot.MIN_SPEED, Autopilot.MAX_SPEED), () -> ap.speed = ap.currentSpeed()));
-        dials.add(new Dial(126, "HEADING", () -> ap.heading, d -> ap.heading = Math.floorMod(ap.heading + d, 360), () -> ap.heading = ap.currentHeading()));
+        dials.add(new Dial(126, "HEADING", () -> ap.heading, d -> {
+            ap.nav = false;
+            ap.heading = Math.floorMod(ap.heading + d, 360);
+        }, () -> {
+            ap.nav = false;
+            ap.heading = ap.currentHeading();
+        }));
         dials.add(new Dial(190, "ALTITUDE", () -> ap.altitude, d -> ap.altitude = Mth.clamp(ap.altitude + d, Autopilot.MIN_ALTITUDE, Autopilot.MAX_ALTITUDE), () -> ap.altitude = ap.currentAltitude()));
         keys.add(new Key(8, 20, 44, "A/P", ap::engaged, () -> true, ap::toggleAll));
         keys.add(new Key(62, 44, 56, "A/T", () -> ap.holdSpeed, () -> true, ap::toggleSpeed));
         keys.add(new Key(126, 44, 56, "HDG", () -> ap.holdHeading, () -> true, ap::toggleHeading));
         keys.add(new Key(190, 44, 56, "ALT", () -> ap.holdAltitude, () -> true, ap::toggleAltitude));
         keys.add(new Key(8, 44, 44, "TO", () -> ap.takeoff, ap::canTakeoff, ap::startTakeoff));
+        keys.add(new Key(128, 70, 36, "ADD", () -> false, () -> selected() != null, () -> ap.addToRoute(selected())));
+        keys.add(new Key(168, 70, 36, "CLR", () -> false, () -> !ap.route.isEmpty(), ap::clearRoute));
+        keys.add(new Key(208, 70, 38, "NAV", () -> ap.nav, () -> ap.nav || ap.station() != null, ap::toggleNav));
     }
 
     @Override
@@ -95,13 +117,44 @@ public class PanelScreen extends Screen {
             g.fill(left + k.x + 4, top + k.y + 12, left + k.x + k.w - 4, top + k.y + 14, lit ? LIT : WINDOW);
             g.drawCenteredString(font, k.label, left + k.x + k.w / 2, top + k.y + 2, enabled || lit ? DIGIT : 0xFF85898E);
         }
+        renderRoute(g, mouseX, mouseY);
         int half = font.width(Component.translatable("minibiplane.panel.help")) / 2 + 4;
         g.fill(width / 2 - half, top + H + 2, width / 2 + half, top + H + 16, 0xB0000000);
         g.drawCenteredString(font, Component.translatable("minibiplane.panel.help"), width / 2, top + H + 5, DIGIT);
     }
 
+    private void renderRoute(GuiGraphics g, int mouseX, int mouseY) {
+        boolean hover = over(mouseX, mouseY, VOR_X, VOR_Y, VOR_W, DIAL_H);
+        g.fill(left + VOR_X - 1, top + VOR_Y - 1, left + VOR_X + VOR_W + 1, top + VOR_Y + DIAL_H + 1, hover ? LIT : EDGE);
+        g.fill(left + VOR_X, top + VOR_Y, left + VOR_X + VOR_W, top + VOR_Y + DIAL_H, WINDOW);
+        VorStation s = selected();
+        int middle = left + VOR_X + VOR_W / 2;
+        if (s == null) {
+            g.drawCenteredString(font, Component.translatable("minibiplane.panel.no_vor"), middle, top + VOR_Y + 6, LABEL);
+        } else {
+            // 届いていない局は灰色
+            String text = s.name() + " " + Math.round(s.distance(plane.getX(), plane.getZ())) + "m";
+            g.drawCenteredString(font, text, middle, top + VOR_Y + 6, ap.received(s) ? DIGIT : 0xFF85898E);
+            g.drawCenteredString(font, "-", left + VOR_X + 6, top + VOR_Y + 6, LABEL);
+            g.drawCenteredString(font, "+", left + VOR_X + VOR_W - 6, top + VOR_Y + 6, LABEL);
+        }
+        StringBuilder line = new StringBuilder("ROUTE  ");
+        for (int i = 0; i < ap.route.size(); i++) {
+            VorStation r = VorClient.at(ap.route.get(i));
+            line.append(i == 0 ? "" : " > ").append(r == null ? "?" : r.name());
+        }
+        if (ap.route.isEmpty()) {
+            line.append("--");
+        }
+        g.drawString(font, font.plainSubstrByWidth(line.toString(), W - 16), left + 8, top + 95, ap.nav ? LIT : LABEL);
+    }
+
     @Override
     public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+        if (dy != 0 && over(mx, my, VOR_X, VOR_Y, VOR_W, DIAL_H)) {
+            index += dy > 0 ? -1 : 1;
+            return true;
+        }
         for (Dial d : dials) {
             if (dy != 0 && over(mx, my, d.x, DIAL_Y, DIAL_W, DIAL_H)) {
                 turn(d, dy > 0 ? 1 : -1);
@@ -117,6 +170,10 @@ public class PanelScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (over(mx, my, VOR_X, VOR_Y, VOR_W, DIAL_H)) {
+            index += mx < left + VOR_X + 14 ? -1 : mx >= left + VOR_X + VOR_W - 14 ? 1 : 0;
+            return true;
+        }
         for (Dial d : dials) {
             if (over(mx, my, d.x, DIAL_Y, DIAL_W, DIAL_H)) {
                 if (button == 1) {

@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 
@@ -44,5 +45,10 @@ final class ClientEvents {
                 Minecraft.getInstance().gui.setOverlayMessage(Component.translatable("minibiplane.board", KeyBindings.dismount.getTranslatedKeyMessage()), false);
             }
         }
+    }
+
+    @SubscribeEvent
+    static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        VorClient.receive(java.util.List.of());
     }
 }
