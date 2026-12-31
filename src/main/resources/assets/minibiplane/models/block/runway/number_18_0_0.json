@@ -1,0 +1,6 @@
+{
+  "parent": "minibiplane:block/runway/base",
+  "textures": {
+    "top": "minibiplane:block/runway/number_18_0_0"
+  }
+}

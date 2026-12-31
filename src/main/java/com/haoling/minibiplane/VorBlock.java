@@ -35,7 +35,7 @@ public class VorBlock extends Block {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moved) {
         if (level instanceof ServerLevel server && !oldState.is(this)) {
-            VorData.get(server).add(server, pos, course(state));
+            VorData.get(server).add(server, pos, course(state), 0);
         }
     }
 

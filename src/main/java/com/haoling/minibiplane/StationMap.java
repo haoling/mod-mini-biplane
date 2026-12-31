@@ -1,5 +1,6 @@
 package com.haoling.minibiplane;
 
+import com.flowpowered.math.vector.Vector2d;
 import com.flowpowered.math.vector.Vector3d;
 import de.bluecolored.bluemap.api.BlueMapAPI;
 import de.bluecolored.bluemap.api.BlueMapMap;
@@ -7,7 +8,9 @@ import de.bluecolored.bluemap.api.markers.HtmlMarker;
 import de.bluecolored.bluemap.api.markers.LineMarker;
 import de.bluecolored.bluemap.api.markers.MarkerSet;
 import de.bluecolored.bluemap.api.math.Color;
+import de.bluecolored.bluemap.api.markers.ShapeMarker;
 import de.bluecolored.bluemap.api.math.Line;
+import de.bluecolored.bluemap.api.math.Shape;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.common.NeoForge;
@@ -85,9 +88,15 @@ final class StationMap {
         // 着陸の向きの矢印。北が上の地図での向きに合わせて回す
         int heading = Math.floorMod(s.course() + 180, 360);
         set.put(id(s), symbol(s, ILS_COLOR, "<path transform='rotate(" + heading + " 12 12)' d='M12 2l7 9h-4v11H9V11H5z'/>",
-                s.frequencyText() + "<br>RWY " + s.runway() + "　" + s.slopeText() + "°"));
+                s.frequencyText() + "<br>RWY " + s.runwayNumber() + "　" + s.slopeText() + "°"));
+        if (s.runway() > 0) {
+            double near = VorStation.TOUCHDOWN + 0.5, far = near - s.runway(), w = VorStation.RUNWAY_SIDE + 0.5;
+            set.put(id(s) + "_runway", ShapeMarker.builder().label(escape(s.name()) + " RWY " + s.runwayNumber())
+                    .shape(new Shape(flat(s, near, w), flat(s, far, w), flat(s, far, -w), flat(s, near, -w)), s.pos().getY() + 0.3f)
+                    .lineColor(new Color(0xC2, 0x20, 0x8F, 1f)).lineWidth(2).fillColor(new Color(0x30, 0x30, 0x34, 0.8f)).depthTestEnabled(false).centerPosition().build());
+        }
         // 進入コース。降下角に沿った高さの、細長い矢羽根
-        set.put(id(s) + "_course", LineMarker.builder().label(escape(s.name()) + " RWY " + s.runway())
+        set.put(id(s) + "_course", LineMarker.builder().label(escape(s.name()) + " RWY " + s.runwayNumber())
                 .line(new Line(point(s, 0, 0), point(s, COURSE_LENGTH, COURSE_WIDTH), point(s, COURSE_LENGTH - 15, 0),
                         point(s, COURSE_LENGTH, -COURSE_WIDTH), point(s, 0, 0), point(s, COURSE_LENGTH - 15, 0)))
                 .lineColor(new Color(0xC2, 0x20, 0x8F, 0.9f)).lineWidth(3).depthTestEnabled(false).centerPosition().build());
@@ -99,6 +108,11 @@ final class StationMap {
         return new Vector3d(s.pos().getX() + 0.5 + Math.sin(a) * along - Math.cos(a) * side,
                 s.pos().getY() + 0.5 + along * s.slopeTan(),
                 s.pos().getZ() + 0.5 - Math.cos(a) * along - Math.sin(a) * side);
+    }
+
+    private static Vector2d flat(VorStation s, double along, double side) {
+        Vector3d p = point(s, along, side);
+        return new Vector2d(p.getX(), p.getZ());
     }
 
     private static String escape(String text) {

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CWC",
+    "CIC",
+    "CLC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:gray_concrete"
+    },
+    "W": {
+      "item": "minecraft:white_dye"
+    },
+    "I": {
+      "item": "minibiplane:ils"
+    },
+    "L": {
+      "item": "minecraft:lantern"
+    }
+  },
+  "result": {
+    "id": "minibiplane:runway_kit"
+  }
+}

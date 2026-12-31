@@ -11,6 +11,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
@@ -45,8 +46,13 @@ public final class MiniBiplaneMod {
             BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ).strength(1.5f, 6.0f).sound(SoundType.METAL).noOcclusion());
     public static final DeferredItem<BlockItem> VOR_ITEM = ITEMS.registerSimpleBlockItem(VOR);
     public static final DeferredBlock<IlsBlock> ILS = BLOCKS.registerBlock("ils", IlsBlock::new,
-            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1.5f, 6.0f).sound(SoundType.METAL).noOcclusion().noCollission());
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1.5f, 6.0f).sound(SoundType.METAL).noOcclusion().noCollission()
+                    .forceSolidOn().pushReaction(PushReaction.BLOCK));
     public static final DeferredItem<BlockItem> ILS_ITEM = ITEMS.registerSimpleBlockItem(ILS);
+    public static final DeferredBlock<RunwayBlock> RUNWAY = BLOCKS.registerBlock("runway", RunwayBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1.5f, 1200.0f).sound(SoundType.STONE).noOcclusion().noCollission()
+                    .forceSolidOn().pushReaction(PushReaction.BLOCK).noLootTable().lightLevel(state -> state.getValue(RunwayBlock.PART).light ? 10 : 0));
+    public static final DeferredItem<RunwayKitItem> RUNWAY_KIT = ITEMS.registerItem("runway_kit", RunwayKitItem::new);
 
     private static final ResourceKey<net.minecraft.world.item.CreativeModeTab> AIRCRAFT_TAB = ResourceKey.create(
             Registries.CREATIVE_MODE_TAB, ResourceLocation.fromNamespaceAndPath("immersive_aircraft", "immersive_aircraft"));
@@ -64,6 +70,7 @@ public final class MiniBiplaneMod {
                 event.accept(MINI_BIPLANE_ITEM);
                 event.accept(VOR_ITEM);
                 event.accept(ILS_ITEM);
+                event.accept(RUNWAY_KIT);
             }
         });
     }

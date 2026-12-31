@@ -1,6 +1,7 @@
 package com.haoling.minibiplane;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -9,8 +10,11 @@ import net.minecraft.util.Mth;
 /**
  * 設置した VOR 局、または滑走路の ILS。周波数は 10 kHz 単位の整数（11300 = 113.00 MHz）。
  * course は ILS の着陸の向き（マイクラの yaw、0〜359）で、VOR なら -1。slope は ILS の降下角（0.1 度単位）。
+ * runway は滑走路キットで敷いた滑走路の長さで、ILS だけ、または VOR なら 0。
  */
-public record VorStation(BlockPos pos, String name, int frequency, int course, int slope) {
+public record VorStation(BlockPos pos, String name, int frequency, int course, int slope, int runway) {
+    /** 滑走路の片側の幅（中心の列を除く）と、手前の端から接地点までの距離。 */
+    public static final int RUNWAY_SIDE = 2, TOUCHDOWN = 12;
     public static final int MIN_SLOPE = 30, MAX_SLOPE = 100, DEFAULT_SLOPE = 50;
     /** ILS の電波が届く距離。 */
     public static final double ILS_RANGE = 1000;
@@ -23,6 +27,7 @@ public record VorStation(BlockPos pos, String name, int frequency, int course, i
             ByteBufCodecs.VAR_INT, VorStation::frequency,
             ByteBufCodecs.VAR_INT, VorStation::course,
             ByteBufCodecs.VAR_INT, VorStation::slope,
+            ByteBufCodecs.VAR_INT, VorStation::runway,
             VorStation::new);
 
     /** 局より高く飛ぶほど遠くまで届く。同じ高さで 500 ブロック、雲の高さ（130 ブロック上）で 2,000 ブロック。 */
@@ -47,6 +52,33 @@ public record VorStation(BlockPos pos, String name, int frequency, int course, i
         return distance(x, z) <= (ils() ? ILS_RANGE : range(y - pos.getY()));
     }
 
+    /** 滑走路の、手前の端から i 番目、中心から右へ c 列目のブロック。 */
+    public BlockPos tile(int i, int c) {
+        Direction ahead = Direction.fromYRot(course);
+        return pos.relative(ahead, i - TOUCHDOWN).relative(ahead.getClockWise(), c);
+    }
+
+    /** この滑走路の一部か。 */
+    public boolean covers(BlockPos p) {
+        if (runway == 0 || p.getY() != pos.getY()) {
+            return false;
+        }
+        Direction ahead = Direction.fromYRot(course), right = ahead.getClockWise();
+        BlockPos d = p.subtract(pos);
+        int i = d.getX() * ahead.getStepX() + d.getZ() * ahead.getStepZ() + TOUCHDOWN, c = d.getX() * right.getStepX() + d.getZ() * right.getStepZ();
+        return i >= 0 && i < runway && Math.abs(c) <= RUNWAY_SIDE;
+    }
+
+    /** 滑走路（ILS だけならそのブロック）の中で、いちばん近い所。遠い端から設定するときに使う。 */
+    public BlockPos nearestPart(BlockPos p) {
+        if (runway == 0) {
+            return pos;
+        }
+        BlockPos a = tile(0, -RUNWAY_SIDE), b = tile(runway - 1, RUNWAY_SIDE);
+        return new BlockPos(Math.clamp(p.getX(), Math.min(a.getX(), b.getX()), Math.max(a.getX(), b.getX())), pos.getY(),
+                Math.clamp(p.getZ(), Math.min(a.getZ(), b.getZ()), Math.max(a.getZ(), b.getZ())));
+    }
+
     public boolean ils() {
         return course >= 0;
     }
@@ -68,7 +100,7 @@ public record VorStation(BlockPos pos, String name, int frequency, int course, i
     }
 
     /** 滑走路の番号のように、着陸の方位を 10 度単位の 2 桁で表す。北向きは 36。 */
-    public String runway() {
+    public String runwayNumber() {
         int n = Math.floorMod(Math.round((course + 180) / 10f), 36);
         return String.format("%02d", n == 0 ? 36 : n);
     }

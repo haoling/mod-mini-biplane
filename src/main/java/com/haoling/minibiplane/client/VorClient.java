@@ -37,8 +37,14 @@ public final class VorClient {
         return stations.stream().filter(s -> s.ils() == ils).sorted(Comparator.comparingDouble(s -> s.distance(x, z))).toList();
     }
 
+    /** 局のブロック、または滑走路のどこかを右クリックしたとき。 */
     public static void openEditor(BlockPos pos) {
         VorStation station = at(pos);
+        for (VorStation s : stations) {
+            if (station == null && s.covers(pos)) {
+                station = s;
+            }
+        }
         if (station != null) {
             Minecraft.getInstance().setScreen(new VorScreen(station));
         }

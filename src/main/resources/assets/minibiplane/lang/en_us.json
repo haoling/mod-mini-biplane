@@ -20,5 +20,12 @@
   "minibiplane.panel.no_ils": "No ILS",
   "minibiplane.panel.choose_ils": "Select ILS",
   "minibiplane.go_around": "Going around",
-  "minibiplane.landed": "Landed"
+  "minibiplane.landed": "Landed",
+  "block.minibiplane.runway": "Runway",
+  "item.minibiplane.runway_kit": "Runway Kit",
+  "minibiplane.runway.length": "Runway length: %s",
+  "minibiplane.runway.help": "Right-click: lay ahead of you. Sneak + right-click: change length",
+  "minibiplane.runway.uneven": "%s spots are not flat and clear (e.g. X %s / Y %s / Z %s)",
+  "minibiplane.runway.denied": "You can't build here",
+  "minibiplane.runway.built": "Runway built. Right-click it to edit the ILS"
 }

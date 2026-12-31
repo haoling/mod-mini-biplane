@@ -20,5 +20,12 @@
   "minibiplane.panel.no_ils": "ILS なし",
   "minibiplane.panel.choose_ils": "ILS を選ぶ",
   "minibiplane.go_around": "進入をやり直します（上昇中）",
-  "minibiplane.landed": "着陸しました"
+  "minibiplane.landed": "着陸しました",
+  "block.minibiplane.runway": "滑走路",
+  "item.minibiplane.runway_kit": "滑走路キット",
+  "minibiplane.runway.length": "滑走路の長さ: %s",
+  "minibiplane.runway.help": "右クリック: 向いている方へ敷く　しゃがんで右クリック: 長さを変える",
+  "minibiplane.runway.uneven": "平らに空いていない所が %s か所あります（X %s / Y %s / Z %s など）",
+  "minibiplane.runway.denied": "ここには敷けません",
+  "minibiplane.runway.built": "滑走路を敷きました。右クリックで ILS の名前などを変えられます"
 }

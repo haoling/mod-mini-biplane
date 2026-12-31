@@ -174,7 +174,7 @@ public class PanelScreen extends Screen {
             g.drawCenteredString(font, Component.translatable(runways.isEmpty() ? "minibiplane.panel.no_ils" : "minibiplane.panel.choose_ils"), middle, top + ILS_Y + 6, LABEL);
         } else {
             g.drawCenteredString(font, r.name() + " " + Math.round(r.distance(plane.getX(), plane.getZ())) + "m", middle, top + ILS_Y + 6, ap.received(r) ? DIGIT : 0xFF85898E);
-            g.drawString(font, "RWY " + r.runway(), left + 130, top + ILS_Y + 2, LABEL);
+            g.drawString(font, "RWY " + r.runwayNumber(), left + 130, top + ILS_Y + 2, LABEL);
             g.drawString(font, "G/S " + r.slopeText(), left + 130, top + ILS_Y + 12, LABEL);
         }
         if (!runways.isEmpty()) {

@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import javax.annotation.Nullable;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +32,7 @@ public final class VorData extends SavedData {
             CompoundTag s = (CompoundTag) t;
             BlockPos pos = BlockPos.of(s.getLong("pos"));
             data.stations.put(pos, new VorStation(pos, s.getString("name"), s.getInt("frequency"),
-                    s.contains("course") ? s.getInt("course") : -1, s.getInt("slope")));
+                    s.contains("course") ? s.getInt("course") : -1, s.getInt("slope"), s.getInt("runway")));
         }
         return data;
     }
@@ -47,6 +48,7 @@ public final class VorData extends SavedData {
             if (station.ils()) {
                 s.putInt("course", station.course());
                 s.putInt("slope", station.slope());
+                s.putInt("runway", station.runway());
             }
             list.add(s);
         }
@@ -59,7 +61,7 @@ public final class VorData extends SavedData {
     }
 
     /** 空いている番号と周波数を付けて登録する。course は ILS の着陸の向きで、VOR なら -1。 */
-    void add(ServerLevel level, BlockPos pos, int course) {
+    void add(ServerLevel level, BlockPos pos, int course, int runway) {
         String prefix = course < 0 ? "VOR" : "ILS";
         Set<String> names = new HashSet<>();
         Set<Integer> frequencies = new HashSet<>();
@@ -78,7 +80,7 @@ public final class VorData extends SavedData {
                 frequency = VorStation.MIN_FREQUENCY;
             }
         }
-        put(level, new VorStation(pos.immutable(), prefix + n, frequency, course, course < 0 ? 0 : VorStation.DEFAULT_SLOPE));
+        put(level, new VorStation(pos.immutable(), prefix + n, frequency, course, course < 0 ? 0 : VorStation.DEFAULT_SLOPE, runway));
     }
 
     void edit(ServerLevel level, BlockPos pos, String name, int frequency, int slope) {
@@ -94,7 +96,22 @@ public final class VorData extends SavedData {
             frequency = old.frequency();
         }
         put(level, new VorStation(pos, name, frequency / VorStation.FREQUENCY_STEP * VorStation.FREQUENCY_STEP,
-                old.course(), old.ils() ? Math.clamp(slope, VorStation.MIN_SLOPE, VorStation.MAX_SLOPE) : 0));
+                old.course(), old.ils() ? Math.clamp(slope, VorStation.MIN_SLOPE, VorStation.MAX_SLOPE) : 0, old.runway()));
+    }
+
+    @Nullable
+    VorStation at(BlockPos pos) {
+        return stations.get(pos);
+    }
+
+    @Nullable
+    VorStation runwayAt(BlockPos pos) {
+        for (VorStation s : stations.values()) {
+            if (s.covers(pos)) {
+                return s;
+            }
+        }
+        return null;
     }
 
     private void put(ServerLevel level, VorStation station) {

@@ -1,0 +1,214 @@
+{
+  "variants": {
+    "facing=north,part=plain": {
+      "model": "minibiplane:block/runway/plain"
+    },
+    "facing=north,part=center": {
+      "model": "minibiplane:block/runway/center"
+    },
+    "facing=north,part=keys": {
+      "model": "minibiplane:block/runway/keys"
+    },
+    "facing=north,part=aim": {
+      "model": "minibiplane:block/runway/aim"
+    },
+    "facing=north,part=left": {
+      "model": "minibiplane:block/runway/left"
+    },
+    "facing=north,part=right": {
+      "model": "minibiplane:block/runway/right"
+    },
+    "facing=north,part=left_light": {
+      "model": "minibiplane:block/runway/left_light"
+    },
+    "facing=north,part=right_light": {
+      "model": "minibiplane:block/runway/right_light"
+    },
+    "facing=north,part=number_0_0": {
+      "model": "minibiplane:block/runway/number_36_0_0"
+    },
+    "facing=north,part=number_0_1": {
+      "model": "minibiplane:block/runway/number_36_0_1"
+    },
+    "facing=north,part=number_0_2": {
+      "model": "minibiplane:block/runway/number_36_0_2"
+    },
+    "facing=north,part=number_1_0": {
+      "model": "minibiplane:block/runway/number_36_1_0"
+    },
+    "facing=north,part=number_1_1": {
+      "model": "minibiplane:block/runway/number_36_1_1"
+    },
+    "facing=north,part=number_1_2": {
+      "model": "minibiplane:block/runway/number_36_1_2"
+    },
+    "facing=east,part=plain": {
+      "model": "minibiplane:block/runway/plain",
+      "y": 90
+    },
+    "facing=east,part=center": {
+      "model": "minibiplane:block/runway/center",
+      "y": 90
+    },
+    "facing=east,part=keys": {
+      "model": "minibiplane:block/runway/keys",
+      "y": 90
+    },
+    "facing=east,part=aim": {
+      "model": "minibiplane:block/runway/aim",
+      "y": 90
+    },
+    "facing=east,part=left": {
+      "model": "minibiplane:block/runway/left",
+      "y": 90
+    },
+    "facing=east,part=right": {
+      "model": "minibiplane:block/runway/right",
+      "y": 90
+    },
+    "facing=east,part=left_light": {
+      "model": "minibiplane:block/runway/left_light",
+      "y": 90
+    },
+    "facing=east,part=right_light": {
+      "model": "minibiplane:block/runway/right_light",
+      "y": 90
+    },
+    "facing=east,part=number_0_0": {
+      "model": "minibiplane:block/runway/number_09_0_0",
+      "y": 90
+    },
+    "facing=east,part=number_0_1": {
+      "model": "minibiplane:block/runway/number_09_0_1",
+      "y": 90
+    },
+    "facing=east,part=number_0_2": {
+      "model": "minibiplane:block/runway/number_09_0_2",
+      "y": 90
+    },
+    "facing=east,part=number_1_0": {
+      "model": "minibiplane:block/runway/number_09_1_0",
+      "y": 90
+    },
+    "facing=east,part=number_1_1": {
+      "model": "minibiplane:block/runway/number_09_1_1",
+      "y": 90
+    },
+    "facing=east,part=number_1_2": {
+      "model": "minibiplane:block/runway/number_09_1_2",
+      "y": 90
+    },
+    "facing=south,part=plain": {
+      "model": "minibiplane:block/runway/plain",
+      "y": 180
+    },
+    "facing=south,part=center": {
+      "model": "minibiplane:block/runway/center",
+      "y": 180
+    },
+    "facing=south,part=keys": {
+      "model": "minibiplane:block/runway/keys",
+      "y": 180
+    },
+    "facing=south,part=aim": {
+      "model": "minibiplane:block/runway/aim",
+      "y": 180
+    },
+    "facing=south,part=left": {
+      "model": "minibiplane:block/runway/left",
+      "y": 180
+    },
+    "facing=south,part=right": {
+      "model": "minibiplane:block/runway/right",
+      "y": 180
+    },
+    "facing=south,part=left_light": {
+      "model": "minibiplane:block/runway/left_light",
+      "y": 180
+    },
+    "facing=south,part=right_light": {
+      "model": "minibiplane:block/runway/right_light",
+      "y": 180
+    },
+    "facing=south,part=number_0_0": {
+      "model": "minibiplane:block/runway/number_18_0_0",
+      "y": 180
+    },
+    "facing=south,part=number_0_1": {
+      "model": "minibiplane:block/runway/number_18_0_1",
+      "y": 180
+    },
+    "facing=south,part=number_0_2": {
+      "model": "minibiplane:block/runway/number_18_0_2",
+      "y": 180
+    },
+    "facing=south,part=number_1_0": {
+      "model": "minibiplane:block/runway/number_18_1_0",
+      "y": 180
+    },
+    "facing=south,part=number_1_1": {
+      "model": "minibiplane:block/runway/number_18_1_1",
+      "y": 180
+    },
+    "facing=south,part=number_1_2": {
+      "model": "minibiplane:block/runway/number_18_1_2",
+      "y": 180
+    },
+    "facing=west,part=plain": {
+      "model": "minibiplane:block/runway/plain",
+      "y": 270
+    },
+    "facing=west,part=center": {
+      "model": "minibiplane:block/runway/center",
+      "y": 270
+    },
+    "facing=west,part=keys": {
+      "model": "minibiplane:block/runway/keys",
+      "y": 270
+    },
+    "facing=west,part=aim": {
+      "model": "minibiplane:block/runway/aim",
+      "y": 270
+    },
+    "facing=west,part=left": {
+      "model": "minibiplane:block/runway/left",
+      "y": 270
+    },
+    "facing=west,part=right": {
+      "model": "minibiplane:block/runway/right",
+      "y": 270
+    },
+    "facing=west,part=left_light": {
+      "model": "minibiplane:block/runway/left_light",
+      "y": 270
+    },
+    "facing=west,part=right_light": {
+      "model": "minibiplane:block/runway/right_light",
+      "y": 270
+    },
+    "facing=west,part=number_0_0": {
+      "model": "minibiplane:block/runway/number_27_0_0",
+      "y": 270
+    },
+    "facing=west,part=number_0_1": {
+      "model": "minibiplane:block/runway/number_27_0_1",
+      "y": 270
+    },
+    "facing=west,part=number_0_2": {
+      "model": "minibiplane:block/runway/number_27_0_2",
+      "y": 270
+    },
+    "facing=west,part=number_1_0": {
+      "model": "minibiplane:block/runway/number_27_1_0",
+      "y": 270
+    },
+    "facing=west,part=number_1_1": {
+      "model": "minibiplane:block/runway/number_27_1_1",
+      "y": 270
+    },
+    "facing=west,part=number_1_2": {
+      "model": "minibiplane:block/runway/number_27_1_2",
+      "y": 270
+    }
+  }
+}

@@ -47,10 +47,14 @@ public final class VorNetwork {
     }
 
     static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
+        PayloadRegistrar registrar = event.registrar("3");
         registrar.playToClient(Stations.TYPE, Stations.CODEC, (payload, context) -> VorClient.receive(payload.stations()));
         registrar.playToServer(Edit.TYPE, Edit.CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player && player.canInteractWithBlock(payload.pos(), 4.0) && player.mayBuild()) {
+            if (!(context.player() instanceof ServerPlayer player) || !player.mayBuild()) {
+                return;
+            }
+            VorStation station = VorData.get(player.serverLevel()).at(payload.pos());
+            if (station != null && player.canInteractWithBlock(station.nearestPart(player.blockPosition()), 4.0)) {
                 VorData.get(player.serverLevel()).edit(player.serverLevel(), payload.pos(), payload.name(), payload.frequency(), payload.slope());
             }
         });

@@ -1,6 +1,7 @@
 {
   "values": [
     "minibiplane:vor",
-    "minibiplane:ils"
+    "minibiplane:ils",
+    "minibiplane:runway"
   ]
 }

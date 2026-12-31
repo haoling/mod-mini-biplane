@@ -173,9 +173,16 @@ public final class FlightHud {
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Vec3 at = Vec3.atBottomCenterOf(s.pos()).subtract(eye);
         Vec3 ahead = Vec3.directionFromRotation(0, s.course()), right = Vec3.directionFromRotation(0, s.course() + 90);
-        world(at.add(right.scale(-2.5)), at.add(right.scale(2.5)));
-        world(at.add(right.scale(-2.5)), at.add(right.scale(-2.5)).add(ahead.scale(30)));
-        world(at.add(right.scale(2.5)), at.add(right.scale(2.5)).add(ahead.scale(30)));
+        // 滑走路キットで敷いたものは、実際の端から端まで囲む
+        double near = s.runway() == 0 ? 0 : -VorStation.TOUCHDOWN - 0.5, far = s.runway() == 0 ? 30 : near + s.runway();
+        Vec3 left = at.add(right.scale(-2.5)), edge = at.add(right.scale(2.5));
+        world(left, edge);
+        world(left.add(ahead.scale(near)), left.add(ahead.scale(far)));
+        world(edge.add(ahead.scale(near)), edge.add(ahead.scale(far)));
+        if (s.runway() > 0) {
+            world(left.add(ahead.scale(near)), edge.add(ahead.scale(near)));
+            world(left.add(ahead.scale(far)), edge.add(ahead.scale(far)));
+        }
         if (!ap.onFinal(s)) {
             return;
         }
