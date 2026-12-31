@@ -1,0 +1,107 @@
+package com.haoling.minibiplane;
+
+import com.flowpowered.math.vector.Vector3d;
+import de.bluecolored.bluemap.api.BlueMapAPI;
+import de.bluecolored.bluemap.api.BlueMapMap;
+import de.bluecolored.bluemap.api.markers.HtmlMarker;
+import de.bluecolored.bluemap.api.markers.LineMarker;
+import de.bluecolored.bluemap.api.markers.MarkerSet;
+import de.bluecolored.bluemap.api.math.Color;
+import de.bluecolored.bluemap.api.math.Line;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
+
+import java.util.List;
+
+/** BlueMap に VOR と ILS を、航空図のような印で出す。BlueMap が入っていないときは読み込まない。 */
+final class StationMap {
+    /** 地図に描く進入コースの長さ（ブロック）と、端での片側の幅。 */
+    private static final double COURSE_LENGTH = 300, COURSE_WIDTH = 12;
+    private static final String VOR_COLOR = "#1f5fd0", ILS_COLOR = "#c2208f";
+
+    private StationMap() {
+    }
+
+    static void init() {
+        // BlueMap は別のスレッドで準備が終わる。再読み込みのたびに呼ばれ、印は毎回入れ直す
+        BlueMapAPI.onEnable(api -> {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server != null) {
+                server.execute(() -> updateAll(server));
+            }
+        });
+        NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, event -> updateAll(event.getServer()));
+    }
+
+    private static void updateAll(MinecraftServer server) {
+        server.getAllLevels().forEach(StationMap::update);
+    }
+
+    static void update(ServerLevel level) {
+        BlueMapAPI.getInstance().flatMap(api -> api.getWorld(level)).ifPresent(world -> {
+            List<VorStation> stations = VorData.get(level).all();
+            for (BlueMapMap map : world.getMaps()) {
+                MarkerSet vor = MarkerSet.builder().label("VOR").build(), ils = MarkerSet.builder().label("ILS").build();
+                for (VorStation s : stations) {
+                    if (s.ils()) {
+                        addIls(ils, s);
+                    } else {
+                        vor.put(id(s), symbol(s, VOR_COLOR, "<path d='M8 2h8l6 10-6 10H8L2 12z'/><circle cx='12' cy='12' r='1.5'/>", s.frequencyText()));
+                    }
+                }
+                put(map, MiniBiplaneMod.MOD_ID + "-vor", vor);
+                put(map, MiniBiplaneMod.MOD_ID + "-ils", ils);
+            }
+        });
+    }
+
+    private static void put(BlueMapMap map, String id, MarkerSet set) {
+        if (set.getMarkers().isEmpty()) {
+            map.getMarkerSets().remove(id);
+        } else {
+            map.getMarkerSets().put(id, set);
+        }
+    }
+
+    private static String id(VorStation s) {
+        return s.pos().getX() + "_" + s.pos().getY() + "_" + s.pos().getZ();
+    }
+
+    /** 記号の横に、名前と細かい情報をいつも出しておく。空港に並べて置いても重ならないよう、VOR は右、ILS は下に書く。 */
+    private static HtmlMarker symbol(VorStation s, String color, String shape, String info) {
+        String place = s.ils() ? "top:25px;left:12px;transform:translateX(-50%);text-align:center" : "top:-2px;left:28px";
+        String html = "<div style='position:relative;width:24px;height:24px;pointer-events:none;font:bold 12px/1.2 sans-serif;color:" + color
+                + ";text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff'>"
+                + "<svg width='24' height='24' viewBox='0 0 24 24' fill='rgba(255,255,255,.75)' stroke='" + color + "' stroke-width='2'>" + shape + "</svg>"
+                + "<div style='position:absolute;white-space:nowrap;" + place + "'>" + escape(s.name()) + "<br><span style='font-weight:normal'>" + info + "</span></div></div>";
+        return HtmlMarker.builder().label(escape(s.name())).html(html).anchor(12, 12)
+                .position(s.pos().getX() + 0.5, s.pos().getY() + 1.0, s.pos().getZ() + 0.5).build();
+    }
+
+    private static void addIls(MarkerSet set, VorStation s) {
+        // 着陸の向きの矢印。北が上の地図での向きに合わせて回す
+        int heading = Math.floorMod(s.course() + 180, 360);
+        set.put(id(s), symbol(s, ILS_COLOR, "<path transform='rotate(" + heading + " 12 12)' d='M12 2l7 9h-4v11H9V11H5z'/>",
+                s.frequencyText() + "<br>RWY " + s.runway() + "　" + s.slopeText() + "°"));
+        // 進入コース。降下角に沿った高さの、細長い矢羽根
+        set.put(id(s) + "_course", LineMarker.builder().label(escape(s.name()) + " RWY " + s.runway())
+                .line(new Line(point(s, 0, 0), point(s, COURSE_LENGTH, COURSE_WIDTH), point(s, COURSE_LENGTH - 15, 0),
+                        point(s, COURSE_LENGTH, -COURSE_WIDTH), point(s, 0, 0), point(s, COURSE_LENGTH - 15, 0)))
+                .lineColor(new Color(0xC2, 0x20, 0x8F, 0.9f)).lineWidth(3).depthTestEnabled(false).centerPosition().build());
+    }
+
+    /** 接地点から手前へ along、右へ side の、降下角に沿った点。 */
+    private static Vector3d point(VorStation s, double along, double side) {
+        double a = Math.toRadians(s.course());
+        return new Vector3d(s.pos().getX() + 0.5 + Math.sin(a) * along - Math.cos(a) * side,
+                s.pos().getY() + 0.5 + along * s.slopeTan(),
+                s.pos().getZ() + 0.5 - Math.cos(a) * along - Math.sin(a) * side);
+    }
+
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+    }
+}

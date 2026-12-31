@@ -30,3 +30,10 @@ type="required"
 versionRange="[1.8.0,)"
 ordering="AFTER"
 side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="bluemap"
+type="optional"
+versionRange="[5,)"
+ordering="AFTER"
+side="SERVER"

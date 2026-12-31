@@ -114,6 +114,9 @@ configurations {
 
 dependencies {
     compileOnly "maven.modrinth:immersive-aircraft:${immersive_aircraft_version}"
+    // BlueMap に VOR と ILS を出す（任意の連携。API は BlueMap 本体の jar に入っている）
+    compileOnly "maven.modrinth:bluemap:${bluemap_version}"
+    compileOnly "com.flowpowered:flow-math:1.0.3"
     // 実行確認用（任意）
     localRuntime "maven.modrinth:immersive-aircraft:${immersive_aircraft_version}"
     // Example optional mod dependency with JEI

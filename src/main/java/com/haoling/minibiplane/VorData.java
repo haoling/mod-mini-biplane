@@ -111,5 +111,8 @@ public final class VorData extends SavedData {
     private void changed(ServerLevel level) {
         setDirty();
         PacketDistributor.sendToPlayersInDimension(level, new VorNetwork.Stations(all()));
+        if (MiniBiplaneMod.BLUEMAP) {
+            StationMap.update(level);
+        }
     }
 }

@@ -22,6 +22,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 @Mod(MiniBiplaneMod.MOD_ID)
 public final class MiniBiplaneMod {
     public static final String MOD_ID = "minibiplane";
+    /** BlueMap が入っているときだけ、地図に局を出す。 */
+    static final boolean BLUEMAP = net.neoforged.fml.ModList.get().isLoaded("bluemap");
 
     /** 元の複葉機に対する縮尺。機体データは tools/gen_data.py で同じ値から作る。 */
     public static final float SCALE = 0.19f;
@@ -54,6 +56,9 @@ public final class MiniBiplaneMod {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         bus.addListener(VorNetwork::register);
+        if (BLUEMAP) {
+            StationMap.init();
+        }
         bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey().equals(AIRCRAFT_TAB)) {
                 event.accept(MINI_BIPLANE_ITEM);
