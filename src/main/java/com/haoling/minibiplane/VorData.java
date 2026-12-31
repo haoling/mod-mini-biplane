@@ -30,7 +30,8 @@ public final class VorData extends SavedData {
         for (Tag t : tag.getList("stations", Tag.TAG_COMPOUND)) {
             CompoundTag s = (CompoundTag) t;
             BlockPos pos = BlockPos.of(s.getLong("pos"));
-            data.stations.put(pos, new VorStation(pos, s.getString("name"), s.getInt("frequency")));
+            data.stations.put(pos, new VorStation(pos, s.getString("name"), s.getInt("frequency"),
+                    s.contains("course") ? s.getInt("course") : -1, s.getInt("slope")));
         }
         return data;
     }
@@ -43,6 +44,10 @@ public final class VorData extends SavedData {
             s.putLong("pos", station.pos().asLong());
             s.putString("name", station.name());
             s.putInt("frequency", station.frequency());
+            if (station.ils()) {
+                s.putInt("course", station.course());
+                s.putInt("slope", station.slope());
+            }
             list.add(s);
         }
         tag.put("stations", list);
@@ -53,8 +58,9 @@ public final class VorData extends SavedData {
         return List.copyOf(stations.values());
     }
 
-    /** 空いている番号と周波数を付けて登録する。 */
-    void add(ServerLevel level, BlockPos pos) {
+    /** 空いている番号と周波数を付けて登録する。course は ILS の着陸の向きで、VOR なら -1。 */
+    void add(ServerLevel level, BlockPos pos, int course) {
+        String prefix = course < 0 ? "VOR" : "ILS";
         Set<String> names = new HashSet<>();
         Set<Integer> frequencies = new HashSet<>();
         stations.values().forEach(s -> {
@@ -62,20 +68,20 @@ public final class VorData extends SavedData {
             frequencies.add(s.frequency());
         });
         int n = 1;
-        while (names.contains("VOR" + n)) {
+        while (names.contains(prefix + n)) {
             n++;
         }
-        int frequency = 11300;
+        int frequency = course < 0 ? 11300 : 10810;
         for (int i = 0; i < 100 && frequencies.contains(frequency); i++) {
             frequency += 10;
             if (frequency > VorStation.MAX_FREQUENCY) {
                 frequency = VorStation.MIN_FREQUENCY;
             }
         }
-        put(level, new VorStation(pos.immutable(), "VOR" + n, frequency));
+        put(level, new VorStation(pos.immutable(), prefix + n, frequency, course, course < 0 ? 0 : VorStation.DEFAULT_SLOPE));
     }
 
-    void edit(ServerLevel level, BlockPos pos, String name, int frequency) {
+    void edit(ServerLevel level, BlockPos pos, String name, int frequency, int slope) {
         VorStation old = stations.get(pos);
         if (old == null) {
             return;
@@ -87,7 +93,8 @@ public final class VorData extends SavedData {
         if (frequency < VorStation.MIN_FREQUENCY || frequency > VorStation.MAX_FREQUENCY) {
             frequency = old.frequency();
         }
-        put(level, new VorStation(pos, name, frequency / VorStation.FREQUENCY_STEP * VorStation.FREQUENCY_STEP));
+        put(level, new VorStation(pos, name, frequency / VorStation.FREQUENCY_STEP * VorStation.FREQUENCY_STEP,
+                old.course(), old.ils() ? Math.clamp(slope, VorStation.MIN_SLOPE, VorStation.MAX_SLOPE) : 0));
     }
 
     private void put(ServerLevel level, VorStation station) {

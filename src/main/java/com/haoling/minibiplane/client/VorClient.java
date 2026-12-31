@@ -30,7 +30,11 @@ public final class VorClient {
     }
 
     public static List<VorStation> nearest(double x, double z) {
-        return stations.stream().sorted(Comparator.comparingDouble(s -> s.distance(x, z))).toList();
+        return nearest(x, z, false);
+    }
+
+    public static List<VorStation> nearest(double x, double z, boolean ils) {
+        return stations.stream().filter(s -> s.ils() == ils).sorted(Comparator.comparingDouble(s -> s.distance(x, z))).toList();
     }
 
     public static void openEditor(BlockPos pos) {

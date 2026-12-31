@@ -86,7 +86,13 @@ public final class FlightHud {
         pitchLadder(yaw, pitch);
         flightPath(v);
         compass(heading, ap.heading, ap.holdHeading);
-        navigation(plane, ap, heading, partial);
+        VorStation ils = ap.ilsStation();
+        // ILS の電波が届いて滑走路へ向かう側にいる間は、VOR の代わりに ILS を出す
+        if (ils != null && (ap.onFinal(ils) || ap.localizer || ap.station() == null)) {
+            landing(plane, ap, ils, yaw, v);
+        } else {
+            navigation(plane, ap, heading, partial);
+        }
         String pitchText = String.format("PITCH %+d", Math.round(pitch));
         text(pitchText, cx - 0.15F * h - textWidth(pitchText), cy + 0.235F * h);
 
@@ -98,8 +104,8 @@ public final class FlightHud {
     private void annunciators(MiniBiplaneEntity plane, Autopilot ap) {
         float y = cy - 0.33F * h, gap = 0.075F * h;
         centered(ap.holdSpeed ? "SPD" : "--", cx - 2 * gap, y);
-        centered(ap.takeoff ? "TO" : ap.nav ? ap.holding ? "HOLD" : "VOR" : ap.holdHeading ? "HDG" : "--", cx, y);
-        centered(!ap.holdAltitude ? "--" : Math.abs(plane.getY() - ap.altitude) < 1.5 ? "ALT" : "V/S", cx + 2 * gap, y);
+        centered(ap.takeoff ? "TO" : ap.rollout ? "ROLL" : ap.localizer ? "LOC" : ap.nav ? ap.holding ? "HOLD" : "VOR" : ap.approach ? "APP" : ap.holdHeading ? "HDG" : "--", cx, y);
+        centered(!ap.holdAltitude ? "--" : ap.flare ? "FLARE" : ap.glide ? "G/S" : Math.abs(plane.getY() - ap.altitude) < 1.5 ? "ALT" : "V/S", cx + 2 * gap, y);
         line(cx - gap, y - 0.018F * h, cx - gap, y + 0.018F * h);
         line(cx + gap, y - 0.018F * h, cx + gap, y + 0.018F * h);
         String status = plane.getFuelUtilization() <= 0 ? "NO FUEL" : plane.isFuelLow() ? "FUEL LOW" : ap.engaged() ? "A/P" : "";
@@ -151,6 +157,83 @@ public final class FlightHud {
             line(at, yy - k, at + k, yy);
             line(at + k, yy, at, yy + k);
             line(at, yy + k, at - k, yy);
+        }
+    }
+
+    /** ILS の案内。滑走路、降下角の線、左右と上下のずれを出す。 */
+    private void landing(MiniBiplaneEntity plane, Autopilot ap, VorStation s, float yaw, Vec3 v) {
+        float x = cx - 0.36F * h, y = cy - 0.3F * h;
+        double along = s.along(plane.getX(), plane.getZ()), height = plane.getY() - s.pos().getY();
+        side(s.name() + " " + s.frequencyText(), x, y, 1);
+        side(ap.received(s) ? "DME " + Math.round(s.distance(plane.getX(), plane.getZ())) + "m" : "NO SIGNAL", x, y + 0.03F * h, 1);
+        if (!ap.received(s)) {
+            return;
+        }
+        // 滑走路。接地点の横線と、そこから先の中心線
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 at = Vec3.atBottomCenterOf(s.pos()).subtract(eye);
+        Vec3 ahead = Vec3.directionFromRotation(0, s.course()), right = Vec3.directionFromRotation(0, s.course() + 90);
+        world(at.add(right.scale(-2.5)), at.add(right.scale(2.5)));
+        world(at.add(right.scale(-2.5)), at.add(right.scale(-2.5)).add(ahead.scale(30)));
+        world(at.add(right.scale(2.5)), at.add(right.scale(2.5)).add(ahead.scale(30)));
+        if (!ap.onFinal(s)) {
+            return;
+        }
+        // 降下角の線。接地点がこの線に重なる所が、ちょうどよい高さ
+        float[] p = project(Vec3.directionFromRotation(s.slope() / 10F, yaw));
+        if (p != null && inside(p)) {
+            float[] t = tilt(yaw, -s.slope() / 10F);
+            for (int k = -1; k <= 1; k += 2) {
+                for (int i = 0; i < 4; i++) {
+                    float a = k * (0.03F + i * 0.022F) * h, b = a + k * 0.013F * h;
+                    line(p[0] + a * t[0], p[1] + a * t[1], p[0] + b * t[0], p[1] + b * t[1]);
+                }
+            }
+            side(s.slopeText(), p[0] + 0.125F * h * t[0], p[1] + 0.125F * h * t[1], 1);
+        }
+        // 左右のずれ。点 1 つが 1.25 度。ひし形のある側にコースがある
+        float dot = 0.035F * h, yy = cy + 0.125F * h;
+        for (int i = -2; i <= 2; i++) {
+            float k = i == 0 ? 0.008F * h : 0.003F * h;
+            line(cx + i * dot, yy - k, cx + i * dot, yy + k);
+        }
+        diamond(cx - (float) Mth.clamp(ap.localizerAngle(s) / 1.25, -2, 2) * dot, yy);
+        // 上下のずれ。点 1 つが降下角の 8 分の 1。ひし形のある側に降下の線がある
+        float xx = cx + 0.31F * h;
+        for (int i = -2; i <= 2; i++) {
+            float k = i == 0 ? 0.008F * h : 0.003F * h;
+            line(xx - k, cy + i * dot, xx + k, cy + i * dot);
+        }
+        diamond(xx, cy + (float) Mth.clamp(ap.glideAngle(s) / (s.slope() / 80.0), -2, 2) * dot);
+        // 接地点からの高さと、機首を起こす合図
+        float[] f = v.length() < 1 ? null : project(v.normalize());
+        if (height < 20 && height > 0.05 && along < 300 && f != null) {
+            float fy = Mth.clamp(f[1], cy - 0.27F * h, cy + 0.05F * h) + 0.04F * h;
+            centered(height < 2 ? "FLARE" : String.format("%.0f", height), Mth.clamp(f[0], cx - 0.28F * h, cx + 0.28F * h), fy);
+        }
+    }
+
+    private void diamond(float x, float y) {
+        float k = 0.008F * h;
+        line(x - k, y, x, y - k);
+        line(x, y - k, x + k, y);
+        line(x + k, y, x, y + k);
+        line(x, y + k, x - k, y);
+    }
+
+    /** 視点から見た 2 点を結ぶ線。視点の後ろに回る分と、枠の外に出る分は描かない。 */
+    private void world(Vec3 from, Vec3 to) {
+        float[] last = null;
+        for (int i = 0; i <= 12; i++) {
+            Vec3 d = from.lerp(to, i / 12.0);
+            float[] p = d.lengthSqr() < 0.01 ? null : project(d.normalize());
+            if (p != null && !inside(p)) {
+                p = null;
+            }
+            if (p != null && last != null) {
+                line(last[0], last[1], p[0], p[1]);
+            }
+            last = p;
         }
     }
 

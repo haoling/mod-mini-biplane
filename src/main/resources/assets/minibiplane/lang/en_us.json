@@ -13,5 +13,12 @@
   "minibiplane.vor.others": "Nearby VORs",
   "minibiplane.vor.alone": "No other VORs yet",
   "minibiplane.vor.course": "Course %s   Distance %s",
-  "minibiplane.panel.no_vor": "No VOR"
+  "minibiplane.panel.no_vor": "No VOR",
+  "block.minibiplane.ils": "ILS",
+  "minibiplane.ils.slope": "Glide slope",
+  "minibiplane.ils.course": "Landing course %s",
+  "minibiplane.panel.no_ils": "No ILS",
+  "minibiplane.panel.choose_ils": "Select ILS",
+  "minibiplane.go_around": "Going around",
+  "minibiplane.landed": "Landed"
 }

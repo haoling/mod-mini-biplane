@@ -4,6 +4,7 @@ import immersive_aircraft.entity.AircraftEntity;
 import immersive_aircraft.entity.AirplaneEntity;
 import immersive_aircraft.entity.misc.TrailDescriptor;
 import immersive_aircraft.item.upgrade.VehicleStat;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,10 +17,14 @@ import org.joml.Matrix4f;
 import static com.haoling.minibiplane.MiniBiplaneMod.SCALE;
 
 public class MiniBiplaneEntity extends AirplaneEntity {
-    /** 元の複葉機に対する速さの比（engineSpeed の比）。 */
+    /** 元の複葉機に対する速さの比。重力と飛行機雲をこの比に合わせる。 */
     private static final float SPEED_RATIO = 0.0111f / 0.0275f;
     /** 元の複葉機の lift と、この機体の lift の比。 */
     private static final float LIFT_RATIO = 0.15f / 0.5f;
+
+    /** 元の計算に対する推力の割合。離陸滑走中と、飛んでいる間。 */
+    private static final float TAKEOFF_THRUST = 0.135f;
+    public static final float FLIGHT_THRUST = 0.4f;
 
     public MiniBiplaneEntity(EntityType<? extends AircraftEntity> type, Level level) {
         super(type, level, false);
@@ -69,6 +74,30 @@ public class MiniBiplaneEntity extends AirplaneEntity {
         return super.getDefaultGravity() * SPEED_RATIO;
     }
 
+    /** 離陸滑走中か。出力が全開でないと、地上ではほとんど進まない。 */
+    private boolean takeoffRoll() {
+        return onGround() && getEngineTarget() >= 1.0f;
+    }
+
+    /** 推力を弱めて、加速をゆっくりにする。元のままだと数ブロック走っただけで浮いてしまう。 */
+    @Override
+    protected void updateController() {
+        Vec3 before = getDeltaMovement();
+        super.updateController();
+        if (movementY < 0) {
+            before = before.scale(Mth.lerp(-movementY, 1.0f, getBrakeFactor()));
+        }
+        if (takeoffRoll() || !onGround()) {
+            setDeltaMovement(before.lerp(getDeltaMovement(), onGround() ? TAKEOFF_THRUST : FLIGHT_THRUST));
+        }
+    }
+
+    /** 加速を弱めた分、地面の抵抗で止まってしまわないようにする。 */
+    @Override
+    protected float getGroundDecay() {
+        return takeoffRoll() ? 1.0f : super.getGroundDecay();
+    }
+
     /** lift を上げた分で舵が効きすぎないよう、向きの変わりやすさは元の複葉機に合わせる。 */
     @Override
     protected float getLiftFactor(Vec3 direction) {
@@ -94,7 +123,7 @@ public class MiniBiplaneEntity extends AirplaneEntity {
         if (level().isClientSide && getControllingPassenger() instanceof Player player && player.isLocalPlayer()) {
             com.haoling.minibiplane.client.Autopilot ap = com.haoling.minibiplane.client.Autopilot.of(this);
             ap.tick(x, y, z);
-            super.setInputs(ap.inputX, y, ap.inputZ);
+            super.setInputs(ap.inputX, ap.inputY, ap.inputZ);
         } else {
             super.setInputs(x, y, z);
         }

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "minibiplane:block/ils"
+    },
+    "facing=east": {
+      "model": "minibiplane:block/ils",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "minibiplane:block/ils",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "minibiplane:block/ils",
+      "y": 270
+    }
+  }
+}

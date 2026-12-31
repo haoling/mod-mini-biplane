@@ -3,7 +3,7 @@
     "fuel": 1.25,
     "yawSpeed": 5.0,
     "pitchSpeed": 4.0,
-    "engineSpeed": 0.0111,
+    "engineSpeed": 0.0117,
     "friction": 0.001,
     "horizontalDecay": 0.995,
     "verticalDecay": 0.995,

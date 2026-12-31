@@ -15,12 +15,12 @@ import java.util.List;
 /** VOR 局の名前と周波数を決める画面。近くの局への方位と距離も出す。 */
 public class VorScreen extends Screen {
     private final VorStation station;
-    private EditBox name, frequency;
+    private EditBox name, frequency, slope;
     private Button done;
     private int top;
 
     public VorScreen(VorStation station) {
-        super(Component.translatable("block.minibiplane.vor"));
+        super(Component.translatable(station.ils() ? "block.minibiplane.ils" : "block.minibiplane.vor"));
         this.station = station;
     }
 
@@ -30,7 +30,7 @@ public class VorScreen extends Screen {
         String oldFrequency = frequency == null ? station.frequencyText() : frequency.getValue();
         int left = width / 2 - 100;
         top = Math.max(10, height / 2 - 95);
-        done = Button.builder(CommonComponents.GUI_DONE, b -> save()).bounds(left, top + 92, 98, 20).build();
+        done = Button.builder(CommonComponents.GUI_DONE, b -> save()).bounds(left, buttons(), 98, 20).build();
         name = new EditBox(font, left + 80, top + 24, 120, 20, Component.translatable("minibiplane.vor.name"));
         name.setMaxLength(VorStation.MAX_NAME);
         name.setValue(oldName);
@@ -41,10 +41,35 @@ public class VorScreen extends Screen {
         frequency.setResponder(s -> validate());
         addRenderableWidget(name);
         addRenderableWidget(frequency);
+        if (station.ils()) {
+            String oldSlope = slope == null ? station.slopeText() : slope.getValue();
+            slope = new EditBox(font, left + 80, top + 90, 120, 20, Component.translatable("minibiplane.ils.slope"));
+            slope.setMaxLength(4);
+            slope.setValue(oldSlope);
+            slope.setResponder(s -> validate());
+            addRenderableWidget(slope);
+        }
         addRenderableWidget(done);
-        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(left + 102, top + 92, 98, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(left + 102, buttons(), 98, 20).build());
         setInitialFocus(name);
         validate();
+    }
+
+    private int buttons() {
+        return top + (station.ils() ? 132 : 92);
+    }
+
+    /** 降下角（0.1 度単位）。正しくなければ -1。 */
+    private int parseSlope() {
+        if (!station.ils()) {
+            return 0;
+        }
+        try {
+            int s = (int) Math.round(Double.parseDouble(slope.getValue().strip()) * 10);
+            return s >= VorStation.MIN_SLOPE && s <= VorStation.MAX_SLOPE ? s : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     /** 正しくなければ -1。 */
@@ -60,11 +85,15 @@ public class VorScreen extends Screen {
     private void validate() {
         boolean ok = parse() >= 0;
         frequency.setTextColor(ok ? 0xE0E0E0 : 0xFF5555);
-        done.active = ok && !name.getValue().isBlank();
+        boolean slopeOk = parseSlope() >= 0;
+        if (slope != null) {
+            slope.setTextColor(slopeOk ? 0xE0E0E0 : 0xFF5555);
+        }
+        done.active = ok && slopeOk && !name.getValue().isBlank();
     }
 
     private void save() {
-        PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), name.getValue(), parse()));
+        PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), name.getValue(), parse(), parseSlope()));
         onClose();
     }
 
@@ -90,6 +119,12 @@ public class VorScreen extends Screen {
         g.drawString(font, Component.translatable("minibiplane.vor.name"), left, top + 30, 0xC0C0C0);
         g.drawString(font, Component.translatable("minibiplane.vor.frequency"), left, top + 56, 0xC0C0C0);
         g.drawString(font, "108.00 - 117.95 MHz", left + 80, top + 75, 0x909090);
+        if (station.ils()) {
+            g.drawString(font, Component.translatable("minibiplane.ils.slope"), left, top + 96, 0xC0C0C0);
+            g.drawString(font, "3.0 - 10.0", left + 80, top + 115, 0x909090);
+            g.drawCenteredString(font, Component.translatable("minibiplane.ils.course", String.format("%03d", Math.floorMod(station.course() + 180, 360))), width / 2, top + 162, 0xFFFFFF);
+            return;
+        }
         double x = station.pos().getX() + 0.5, z = station.pos().getZ() + 0.5;
         List<VorStation> others = VorClient.nearest(x, z).stream().filter(s -> !s.pos().equals(station.pos())).limit(4).toList();
         int y = top + 122;

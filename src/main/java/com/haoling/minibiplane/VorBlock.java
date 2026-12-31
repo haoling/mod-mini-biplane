@@ -22,6 +22,11 @@ public class VorBlock extends Block {
         super(properties);
     }
 
+    /** ILS なら着陸の向き（yaw）。VOR は -1。 */
+    protected int course(BlockState state) {
+        return -1;
+    }
+
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
@@ -30,7 +35,7 @@ public class VorBlock extends Block {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moved) {
         if (level instanceof ServerLevel server && !oldState.is(this)) {
-            VorData.get(server).add(server, pos);
+            VorData.get(server).add(server, pos, course(state));
         }
     }
 

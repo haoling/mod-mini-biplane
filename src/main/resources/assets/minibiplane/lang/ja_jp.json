@@ -13,5 +13,12 @@
   "minibiplane.vor.others": "近くの VOR",
   "minibiplane.vor.alone": "ほかの VOR はまだありません",
   "minibiplane.vor.course": "方位 %s　距離 %s",
-  "minibiplane.panel.no_vor": "VOR なし"
+  "minibiplane.panel.no_vor": "VOR なし",
+  "block.minibiplane.ils": "ILS",
+  "minibiplane.ils.slope": "降下角（度）",
+  "minibiplane.ils.course": "着陸の向き %s",
+  "minibiplane.panel.no_ils": "ILS なし",
+  "minibiplane.panel.choose_ils": "ILS を選ぶ",
+  "minibiplane.go_around": "進入をやり直します（上昇中）",
+  "minibiplane.landed": "着陸しました"
 }

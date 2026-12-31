@@ -42,6 +42,9 @@ public final class MiniBiplaneMod {
     public static final DeferredBlock<VorBlock> VOR = BLOCKS.registerBlock("vor", VorBlock::new,
             BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ).strength(1.5f, 6.0f).sound(SoundType.METAL).noOcclusion());
     public static final DeferredItem<BlockItem> VOR_ITEM = ITEMS.registerSimpleBlockItem(VOR);
+    public static final DeferredBlock<IlsBlock> ILS = BLOCKS.registerBlock("ils", IlsBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1.5f, 6.0f).sound(SoundType.METAL).noOcclusion().noCollission());
+    public static final DeferredItem<BlockItem> ILS_ITEM = ITEMS.registerSimpleBlockItem(ILS);
 
     private static final ResourceKey<net.minecraft.world.item.CreativeModeTab> AIRCRAFT_TAB = ResourceKey.create(
             Registries.CREATIVE_MODE_TAB, ResourceLocation.fromNamespaceAndPath("immersive_aircraft", "immersive_aircraft"));
@@ -55,6 +58,7 @@ public final class MiniBiplaneMod {
             if (event.getTabKey().equals(AIRCRAFT_TAB)) {
                 event.accept(MINI_BIPLANE_ITEM);
                 event.accept(VOR_ITEM);
+                event.accept(ILS_ITEM);
             }
         });
     }

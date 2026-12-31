@@ -7,7 +7,7 @@ SCALE を変えたら MiniBiplaneMod.SCALE も同じ値にすること。
 import json, sys
 
 SCALE = 0.19          # 元の全長 約5.4 ブロック → 約1 ブロック
-ENGINE_SPEED = 0.0111 # 水平飛行で秒速 約5.4 ブロック
+ENGINE_SPEED = 0.0117 # 水平飛行で秒速 約5.4 ブロック
 LIFT = 0.5            # 時速 110 km（換算）でも水平に飛べるように上げる
 CAMERA_UP = 0.5       # 一人称の目の高さを上げる量（縮める前のブロック）
 
