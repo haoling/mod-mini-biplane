@@ -65,6 +65,7 @@ public class PanelScreen extends Screen {
         keys.add(new Key(128, 70, 36, "ADD", () -> false, () -> selected() != null, () -> ap.addToRoute(selected())));
         keys.add(new Key(168, 70, 36, "CLR", () -> false, () -> !ap.route.isEmpty(), ap::clearRoute));
         keys.add(new Key(208, 70, 38, "NAV", () -> ap.nav, () -> ap.nav || ap.station() != null, ap::toggleNav));
+        keys.add(new Key(208, 89, 38, "MAP", () -> RouteMap.shown, () -> true, () -> RouteMap.shown = !RouteMap.shown));
         keys.add(new Key(208, 108, 38, "APP", () -> ap.approach, () -> ap.approach || ap.ilsStation() != null && !plane.onGround() || ap.takeoff, ap::toggleApproach));
     }
 
@@ -164,7 +165,7 @@ public class PanelScreen extends Screen {
         if (ap.route.isEmpty()) {
             line.append("--");
         }
-        g.drawString(font, font.plainSubstrByWidth(line.toString(), W - 16), left + 8, top + 95, ap.nav ? LIT : LABEL);
+        g.drawString(font, font.plainSubstrByWidth(line.toString(), W - 60), left + 8, top + 95, ap.nav ? LIT : LABEL);
 
         hover = over(mouseX, mouseY, VOR_X, ILS_Y, VOR_W, DIAL_H);
         g.fill(left + VOR_X - 1, top + ILS_Y - 1, left + VOR_X + VOR_W + 1, top + ILS_Y + DIAL_H + 1, hover ? LIT : EDGE);

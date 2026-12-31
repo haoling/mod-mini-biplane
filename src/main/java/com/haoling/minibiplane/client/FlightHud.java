@@ -93,6 +93,7 @@ public final class FlightHud {
         } else {
             navigation(plane, ap, heading, partial);
         }
+        RouteMap.draw(this, plane, ap, w, h, partial, heading);
         String pitchText = String.format("PITCH %+d", Math.round(pitch));
         text(pitchText, cx - 0.15F * h - textWidth(pitchText), cy + 0.235F * h);
 
@@ -433,6 +434,10 @@ public final class FlightHud {
     }
 
     private void line(float x1, float y1, float x2, float y2) {
+        line(x1, y1, x2, y2, GREEN);
+    }
+
+    void line(float x1, float y1, float x2, float y2, int color) {
         float dx = x2 - x1, dy = y2 - y1, len = Mth.sqrt(dx * dx + dy * dy);
         if (len < 1.0E-3F) {
             return;
@@ -445,13 +450,22 @@ public final class FlightHud {
         y2 += uy;
         VertexConsumer buffer = graphics.bufferSource().getBuffer(RenderType.gui());
         Matrix4f m = graphics.pose().last().pose();
-        buffer.addVertex(m, x1 + uy, y1 - ux, 0).setColor(GREEN);
-        buffer.addVertex(m, x1 - uy, y1 + ux, 0).setColor(GREEN);
-        buffer.addVertex(m, x2 - uy, y2 + ux, 0).setColor(GREEN);
-        buffer.addVertex(m, x2 + uy, y2 - ux, 0).setColor(GREEN);
+        buffer.addVertex(m, x1 + uy, y1 - ux, 0).setColor(color);
+        buffer.addVertex(m, x1 - uy, y1 + ux, 0).setColor(color);
+        buffer.addVertex(m, x2 - uy, y2 + ux, 0).setColor(color);
+        buffer.addVertex(m, x2 + uy, y2 - ux, 0).setColor(color);
     }
 
-    private float textWidth(String s) {
+    void fill(float x1, float y1, float x2, float y2, int color) {
+        VertexConsumer buffer = graphics.bufferSource().getBuffer(RenderType.gui());
+        Matrix4f m = graphics.pose().last().pose();
+        buffer.addVertex(m, x1, y1, 0).setColor(color);
+        buffer.addVertex(m, x1, y2, 0).setColor(color);
+        buffer.addVertex(m, x2, y2, 0).setColor(color);
+        buffer.addVertex(m, x2, y1, 0).setColor(color);
+    }
+
+    float textWidth(String s) {
         return (font.width(s) - 1) * textScale;
     }
 
@@ -465,11 +479,15 @@ public final class FlightHud {
 
     /** x は左端、y は文字の中央。 */
     private void text(String s, float x, float y) {
+        text(s, x, y, GREEN);
+    }
+
+    void text(String s, float x, float y, int color) {
         PoseStack pose = graphics.pose();
         pose.pushPose();
         pose.translate(Math.round(x), Math.round(y - 3.5F * textScale), 0);
         pose.scale(textScale, textScale, 1);
-        graphics.drawString(font, s, 0, 0, GREEN, true);
+        graphics.drawString(font, s, 0, 0, color, true);
         pose.popPose();
     }
 
