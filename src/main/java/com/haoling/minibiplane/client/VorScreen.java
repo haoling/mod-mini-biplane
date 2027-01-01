@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.List;
 
-/** VOR 局の名前と周波数、隣の VOR とのつながりを決める画面。隣への方位と距離、地形を越えられる高さも出す。 */
+/** VOR 局の名前と周波数、隣の VOR とのつながりを決める画面。つながりは、押したときにすぐ保存する。隣への方位と距離、地形を越えられる高さも出す。 */
 public class VorScreen extends Screen {
     private static final int W = 250, ROW = 15;
     private final VorStation station;
@@ -22,6 +22,8 @@ public class VorScreen extends Screen {
     private final List<VorStation> others;
     private final int[] altitudes;
     private final boolean[] linked;
+    /** 最後にサーバーへ送ったつながり。 */
+    private List<VorStation.Link> sent = new ArrayList<>();
     private EditBox name, frequency;
     private Button done;
     private int left, top, age;
@@ -39,7 +41,11 @@ public class VorScreen extends Screen {
         survey();
         linked = new boolean[list.size()];
         for (int i = 0; i < linked.length; i++) {
-            linked[i] = station.linkTo(list.get(i).pos()) != null;
+            VorStation.Link link = station.linkTo(list.get(i).pos());
+            linked[i] = link != null;
+            if (link != null) {
+                sent.add(link);
+            }
         }
     }
 
@@ -49,11 +55,14 @@ public class VorScreen extends Screen {
         }
     }
 
-    /** 開いている間に地形が読み込まれたら、高さに反映する。 */
+    /** 開いている間に地形が分かったら、高さに反映して保存する。 */
     @Override
     public void tick() {
-        if (++age % 20 == 0) {
+        if (age++ % 20 == 0) {
             survey();
+            if (!links().equals(sent)) {
+                sendLinks();
+            }
         }
     }
 
@@ -77,7 +86,10 @@ public class VorScreen extends Screen {
         addRenderableWidget(frequency);
         for (int i = 0; i < others.size(); i++) {
             int n = i;
-            addRenderableWidget(Button.builder(Component.literal(others.get(i).name()), b -> linked[n] = !linked[n]).bounds(left, top + 76 + i * ROW, 60, ROW - 1).build());
+            addRenderableWidget(Button.builder(Component.literal(others.get(i).name()), b -> {
+                linked[n] = !linked[n];
+                sendLinks();
+            }).bounds(left, top + 76 + i * ROW, 60, ROW - 1).build());
         }
         addRenderableWidget(done);
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(left + W / 2 + 2, buttons, W / 2 - 2, 20).build());
@@ -106,20 +118,30 @@ public class VorScreen extends Screen {
         done.active = ok && !name.getValue().isBlank();
     }
 
-    private void save() {
+    private List<VorStation.Link> links() {
         List<VorStation.Link> links = new ArrayList<>();
         for (int i = 0; i < linked.length; i++) {
             if (linked[i]) {
                 links.add(new VorStation.Link(others.get(i).pos(), altitudes[i]));
             }
         }
-        PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), name.getValue(), parse(), 0, List.of(), 0, links, List.of()));
+        return links;
+    }
+
+    /** つながりだけを保存する。名前と周波数は、完了を押すまで元のまま。 */
+    private void sendLinks() {
+        sent = links();
+        PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), station.name(), station.frequency(), 0, List.of(), 0, sent, List.of()));
+    }
+
+    private void save() {
+        PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), name.getValue(), parse(), 0, List.of(), 0, links(), List.of()));
         onClose();
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        if ((key == 257 || key == 335) && done.active && !(getFocused() instanceof Button)) {
+        if ((key == 257 || key == 335) && done.active) {
             save();
             return true;
         }

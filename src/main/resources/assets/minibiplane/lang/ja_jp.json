@@ -41,7 +41,7 @@
   "item.minibiplane.navaid_tablet.description": "手に持つと、付近の VOR・ILS と進入コースが見える",
   "minibiplane.tablet.vor": "%s  %s  距離 %s",
   "minibiplane.approach.mark": "Y %s　残り %s",
-  "minibiplane.vor.links": "つなぐ VOR（押すとつながる）",
+  "minibiplane.vor.links": "つなぐ VOR（押すとすぐつながる）",
   "minibiplane.vor.above": "Y %s 以上で飛べる",
   "minibiplane.vor.unchecked": "地形が未確認の所あり",
   "minibiplane.ils.sid": "出発経路（SID）",

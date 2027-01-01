@@ -127,7 +127,7 @@ public class IlsScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        if ((key == 257 || key == 335) && done.active && !(getFocused() instanceof Button)) {
+        if ((key == 257 || key == 335) && done.active) {
             save();
             return true;
         }

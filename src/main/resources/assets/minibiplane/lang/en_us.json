@@ -41,7 +41,7 @@
   "item.minibiplane.navaid_tablet.description": "Hold to see nearby VORs, ILSs and approach courses",
   "minibiplane.tablet.vor": "%s  %s  %s blocks",
   "minibiplane.approach.mark": "Y %s  %s to go",
-  "minibiplane.vor.links": "Linked VORs (press to link)",
+  "minibiplane.vor.links": "Linked VORs (press to link, saved at once)",
   "minibiplane.vor.above": "Clear at Y %s or above",
   "minibiplane.vor.unchecked": "Terrain not fully seen",
   "minibiplane.ils.sid": "Departure (SID)",
