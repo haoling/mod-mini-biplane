@@ -37,5 +37,9 @@
   "minibiplane.ils.star": "STAR",
   "minibiplane.ils.star.none": "Straight in (click VORs in order)",
   "minibiplane.ils.straight": "Final length",
-  "minibiplane.ils.total": "Course length %s   Start at or below Y %s"
+  "minibiplane.ils.total": "Course length %s   Start at or below Y %s",
+  "item.minibiplane.navaid_tablet": "Navaid Inspection Tablet",
+  "item.minibiplane.navaid_tablet.description": "Hold to see nearby VORs, ILSs and approach courses",
+  "minibiplane.tablet.vor": "%s  %s  %s blocks",
+  "minibiplane.approach.mark": "Y %s  %s to go"
 }

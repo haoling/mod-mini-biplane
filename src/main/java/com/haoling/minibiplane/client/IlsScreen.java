@@ -131,8 +131,10 @@ public class IlsScreen extends Screen {
         row(g, 38, "minibiplane.vor.frequency", "108.00 - 117.95");
         row(g, 60, "minibiplane.ils.slope", "3.0 - 10.0");
         g.drawString(font, Component.translatable("minibiplane.ils.star"), left, top + 84, 0xC0C0C0);
-        Component way = star.isEmpty() ? Component.translatable("minibiplane.ils.star.none") : Component.literal(star.stream().map(VorClient::at)
-                .map(s -> s == null ? "?" : s.name()).collect(Collectors.joining(" > ")) + " > " + name.getValue());
+        // 正しく入力できているときは、VOR ごとに通る高さも添える
+        Component way = star.isEmpty() ? Component.translatable("minibiplane.ils.star.none") : Component.literal((result == null ? star.stream().map(VorClient::at)
+                .map(s -> s == null ? "?" : s.name()) : result.path().passes().stream().map(p -> VorClient.at(p.vor()).name() + " Y" + IlsGuide.altitude(result, p.left())))
+                .collect(Collectors.joining(" > ")) + " > " + name.getValue());
         g.drawString(font, font.plainSubstrByWidth(way.getString(), W), left, top + 95, star.isEmpty() ? 0x909090 : 0x40C8FF);
         for (int i = 0; i < nearby.size(); i++) {
             // 選んである VOR には、通る順番を付ける

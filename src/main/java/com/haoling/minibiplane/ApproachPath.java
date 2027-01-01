@@ -22,7 +22,12 @@ public final class ApproachPath {
     /** 残りの道のり 1 ブロックごとの場所と、飛ぶ向き。 */
     private final double[] x, z, dx, dz;
     private final double straight;
+    /** 経路の VOR と、そこを通るときの残りの道のり。 */
+    private final List<Pass> passes = new ArrayList<>();
     private boolean tight;
+
+    public record Pass(BlockPos vor, double left) {
+    }
 
     private ApproachPath(VorStation ils, List<BlockPos> star) {
         this.ils = ils;
@@ -37,8 +42,13 @@ public final class ApproachPath {
         List<double[]> points = new ArrayList<>();
         points.add(corners.getFirst());
         double cut = 0;
+        int[] middle = new int[star.size()];
         for (int i = 1; i < corners.size() - 1; i++) {
+            int before = points.size();
             cut = round(points, corners.get(i - 1), corners.get(i), corners.get(i + 1), i == corners.size() - 2);
+            if (i < middle.length) {
+                middle[i] = Math.min((before + points.size()) / 2, points.size() - 1);
+            }
         }
         points.add(corners.getLast());
         straight = corner - cut;
@@ -48,6 +58,13 @@ public final class ApproachPath {
             total += distance(points.get(i - 1), points.get(i));
         }
         int n = Math.max(1, (int) total);
+        double rest = total;
+        for (int i = 0, at = 0; i < middle.length; i++) {
+            for (; at < middle[i]; at++) {
+                rest -= distance(points.get(at), points.get(at + 1));
+            }
+            passes.add(new Pass(star.get(i), Math.min(rest, n)));
+        }
         x = new double[n + 1];
         z = new double[n + 1];
         dx = new double[n + 1];
@@ -106,6 +123,10 @@ public final class ApproachPath {
     /** 進入経路の最初の VOR。まっすぐ入るだけなら null。 */
     public BlockPos first() {
         return first;
+    }
+
+    public List<Pass> passes() {
+        return passes;
     }
 
     public boolean curved() {

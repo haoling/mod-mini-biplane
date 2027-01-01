@@ -463,11 +463,33 @@ public final class Autopilot {
         return Mth.clamp((error - plane.pressingInterpolatedX.getSmooth() * rate * 8) / 20, -MAX_TURN, MAX_TURN);
     }
 
+    /** 進入経路の最初の VOR に、そこの適正高度で着くための上昇の速さ。まだ降りなくてよい間は大きな値になる。 */
+    private double arrivalClimb() {
+        VorStation s = ilsStation();
+        if (!approach || takeoff || s == null || !path(s).curved()) {
+            return Double.MAX_VALUE;
+        }
+        double rest = curving ? left : path(s).length();
+        if (!curving) {
+            // NAV の途中なら、残りの局を順に通る道のりで測る
+            double x = plane.getX(), z = plane.getZ();
+            List<BlockPos> way = new ArrayList<>(nav && !holding ? route : List.of());
+            way.add(path(s).first());
+            for (BlockPos p : way) {
+                rest += Math.hypot(p.getX() + 0.5 - x, p.getZ() + 0.5 - z);
+                x = p.getX() + 0.5;
+                z = p.getZ() + 0.5;
+            }
+        }
+        double off = plane.getY() - s.pos().getY() - rest * s.slopeTan();
+        return -plane.getDeltaMovement().horizontalDistance() * 20 * s.slopeTan() - off * 0.5;
+    }
+
     /** 出したい上昇の速さ（ブロック/秒）。 */
     private double wantedClimb() {
         VorStation s = glide ? ilsStation() : null;
         if (s == null) {
-            return Mth.clamp((altitude - plane.getY()) * 0.25, -MAX_DESCENT, MAX_CLIMB);
+            return Mth.clamp(Math.min((altitude - plane.getY()) * 0.25, arrivalClimb()), -MAX_DESCENT, MAX_CLIMB);
         }
         double height = plane.getY() - s.pos().getY();
         double wanted = Mth.clamp(-plane.getDeltaMovement().horizontalDistance() * 20 * s.slopeTan() - above(s) * 0.5, -MAX_DESCENT, 0.3);

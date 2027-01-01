@@ -2,12 +2,14 @@ package com.haoling.minibiplane.client;
 
 import com.haoling.minibiplane.ApproachPath;
 import com.haoling.minibiplane.MiniBiplaneMod;
+import com.haoling.minibiplane.NavaidTabletItem;
 import com.haoling.minibiplane.RunwayKitItem;
 import com.haoling.minibiplane.VorStation;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -29,13 +31,22 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
-/** ILS か滑走路キットを手に持っている間、付近の ILS と、いま置いたときの LOC・G/S を、地形との当たり具合と一緒に見せる。 */
+/**
+ * ILS か滑走路キットを手に持っている間は、いま置いたときの LOC・G/S を、点検タブレットを持っている間は、置いてある ILS のものを、
+ * 地形との当たり具合と一緒に見せる。タブレットでは、コースの途中の適正高度と、付近の VOR も出す。
+ */
 @EventBusSubscriber(modid = MiniBiplaneMod.MOD_ID, value = Dist.CLIENT)
 final class IlsGuide {
     private static final int COUNT = 4, STEP = 10;
     private static final double SHOWN = 600, KEPT = 64;
+    private static final int VOR_COUNT = 8;
+    private static final double VOR_SHOWN = 2000;
+    /** 高度の札。近くは MARK ブロックごと、遠くはその倍の間隔で出す。 */
+    private static final int MARK = 50;
+    private static final double MARK_NEAR = 150, MARK_FAR = 400;
     /** LOC の幅。計器のひし形が端まで振れる 2.5 度。 */
     private static final double LOC_TAN = Math.tan(Math.toRadians(2.5));
     private static final double MAX_WIDTH = 13;
@@ -65,13 +76,11 @@ final class IlsGuide {
             return;
         }
         ItemStack stack = held(player.getMainHandItem()) ? player.getMainHandItem() : player.getOffhandItem();
-        if (!held(stack)) {
-            aimed = null;
-            existing = List.of();
-            return;
-        }
+        boolean placing = held(stack);
         List<Approach> list = new ArrayList<>();
-        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+        if (!placing) {
+            aimed = null;
+        } else if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             aimed = preview(mc.level, player, stack, hit);
         }
         if (aimed != null && aimed.distance(player.getX(), player.getZ()) > KEPT) {
@@ -81,7 +90,9 @@ final class IlsGuide {
             list.add(survey(mc.level, aimed, true));
         }
         // 経路が長いと調べる所が多いので、置いてある分は半秒ごとにする
-        if (existing.isEmpty() || player.tickCount % 10 == 0) {
+        if (!NavaidTabletItem.heldBy(player)) {
+            existing = List.of();
+        } else if (existing.isEmpty() || player.tickCount % 10 == 0) {
             existing = VorClient.nearest(player.getX(), player.getZ(), true).stream().filter(s -> s.distance(player.getX(), player.getZ()) <= SHOWN).limit(COUNT)
                     .map(s -> survey(mc.level, s, false)).toList();
         }
@@ -164,7 +175,11 @@ final class IlsGuide {
     @SubscribeEvent
     static void onRender(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || approaches.isEmpty() || mc.options.hideGui) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || mc.player == null || mc.options.hideGui) {
+            return;
+        }
+        boolean tablet = NavaidTabletItem.heldBy(mc.player);
+        if (approaches.isEmpty() && !tablet) {
             return;
         }
         Vec3 camera = event.getCamera().getPosition();
@@ -183,16 +198,96 @@ final class IlsGuide {
             lines(a, pose, lines, camera);
         }
         buffers.endBatch(VorGuide.Lines.TYPE);
+        Labels labels = new Labels(event, pose, buffers, mc.font, camera);
         for (Approach a : approaches) {
             if (a.preview()) {
                 continue;
             }
             VorStation s = a.station();
-            Vec3 at = point(a, 0, 0).add(0, 1, 0).subtract(camera);
-            VorGuide.text(event, pose, buffers, mc.font, Component.literal(s.name() + "  RWY " + s.runwayNumber() + "  " + s.slopeText() + "°"), at, 0xFF000000 | EXISTING, 1);
-            VorGuide.text(event, pose, buffers, mc.font, a.result(), at, a.resultColor(), 0);
+            Vec3 at = point(a, 0, 0).add(0, 1, 0);
+            labels.add(Component.literal(s.name() + "  RWY " + s.runwayNumber() + "  " + s.slopeText() + "°"), at, 0xFF000000 | EXISTING, 1, true);
+            labels.add(a.result(), at, a.resultColor(), 0, true);
+        }
+        for (Approach a : approaches) {
+            marks(a, labels, camera);
+        }
+        if (tablet) {
+            // 遠い局の札は、描ける範囲まで手前に寄せる
+            VorClient.nearest(camera.x, camera.z).stream().filter(s -> s.distance(camera.x, camera.z) <= VOR_SHOWN).limit(VOR_COUNT).forEach(s -> {
+                Vec3 way = Vec3.atCenterOf(s.pos()).add(0, 1, 0).subtract(camera);
+                labels.add(Component.translatable("minibiplane.tablet.vor", s.name(), s.frequencyText(), Math.round(s.distance(camera.x, camera.z))),
+                        camera.add(way.length() > 100 ? way.normalize().scale(100) : way), 0xFFFFFFFF, 0, false);
+            });
         }
         RenderSystem.setShaderFogStart(fog);
+    }
+
+    /** コースの途中に、そこを通るときの高さと、接地点までの残りを出す。経路の VOR の上には、間隔によらず必ず候補に入れる。 */
+    private static void marks(Approach a, Labels labels, Vec3 camera) {
+        int color = 0xFF000000 | (a.preview() ? CLEAR : EXISTING);
+        for (ApproachPath.Pass p : a.path().passes()) {
+            VorStation vor = VorClient.at(p.vor());
+            if (vor != null) {
+                labels.add(Component.literal(vor.name() + "  ").append(mark(a, p.left())), point(a, p.left(), 0).add(0, 1, 0), 0xFFFFD040, 0, false);
+            }
+        }
+        List<Integer> lefts = new ArrayList<>();
+        for (int left = MARK; left <= a.path().length(); left += MARK) {
+            double d = point(a, left, 0).distanceTo(camera);
+            if (d <= MARK_NEAR || d <= MARK_FAR && left % (MARK * 2) == 0) {
+                lefts.add(left);
+            }
+        }
+        lefts.sort(Comparator.comparingDouble(left -> point(a, left, 0).distanceToSqr(camera)));
+        lefts.forEach(left -> labels.add(mark(a, left), point(a, left, 0).add(0, 1, 0), color, 0, false));
+    }
+
+    private static Component mark(Approach a, double left) {
+        return Component.translatable("minibiplane.approach.mark", altitude(a, left), Math.round(left));
+    }
+
+    /** 残り left の所の適正高度。 */
+    static long altitude(Approach a, double left) {
+        return Math.round(height(a.path(), a.station(), left));
+    }
+
+    /** 画面の上で重なる札は、先に足した方だけを描く。滑走路から見るとコースが 1 点に重なるため。 */
+    private static final class Labels {
+        private final RenderLevelStageEvent event;
+        private final PoseStack pose;
+        private final MultiBufferSource.BufferSource buffers;
+        private final Font font;
+        private final Vec3 camera, look, up, left;
+        private final List<double[]> taken = new ArrayList<>();
+
+        Labels(RenderLevelStageEvent event, PoseStack pose, MultiBufferSource.BufferSource buffers, Font font, Vec3 camera) {
+            this.event = event;
+            this.pose = pose;
+            this.buffers = buffers;
+            this.font = font;
+            this.camera = camera;
+            look = new Vec3(event.getCamera().getLookVector());
+            up = new Vec3(event.getCamera().getUpVector());
+            left = new Vec3(event.getCamera().getLeftVector());
+        }
+
+        void add(Component text, Vec3 at, int color, int row, boolean always) {
+            Vec3 d = at.subtract(camera);
+            double depth = d.dot(look);
+            if (depth < 0.5) {
+                return;
+            }
+            // 字の大きさは距離に比例するので、奥行きで割った座標でくらべる
+            double scale = 0.0035 * Math.max(4, d.length()) / depth, x = d.dot(left) / depth, y = d.dot(up) / depth + row * 11 * scale;
+            double w = (font.width(text) / 2.0 + 3) * scale, h = 5.5 * scale;
+            for (double[] t : taken) {
+                if (!always && Math.abs(x - t[0]) < w + t[2] && Math.abs(y - t[1]) < h + t[3]) {
+                    return;
+                }
+            }
+            taken.add(new double[]{x, y, w, h});
+            VorGuide.text(event, pose, buffers, font, text, d, color, row);
+        }
     }
 
     /** 置こうとしている場所の結果は、どこを向いていても読めるよう、画面の下寄りに出す。 */

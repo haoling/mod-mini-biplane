@@ -123,10 +123,10 @@ public class RunwayBlock extends Block {
         return removed;
     }
 
-    /** ふつうの右クリックには反応せず、飛行機などをそのまま置けるようにする。設定は、素手でしゃがんで右クリック。 */
+    /** ふつうの右クリックには反応せず、飛行機などをそのまま置けるようにする。設定は、素手でしゃがむか、点検タブレットを持って右クリック。 */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!player.isSecondaryUseActive()) {
+        if (!player.isSecondaryUseActive() && !player.getMainHandItem().is(MiniBiplaneMod.NAVAID_TABLET.get())) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {

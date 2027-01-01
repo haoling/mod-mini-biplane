@@ -53,6 +53,7 @@ public final class MiniBiplaneMod {
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1.5f, 1200.0f).sound(SoundType.STONE).noOcclusion().noCollission()
                     .forceSolidOn().pushReaction(PushReaction.BLOCK).noLootTable().lightLevel(state -> state.getValue(RunwayBlock.PART).light ? 10 : 0));
     public static final DeferredItem<RunwayKitItem> RUNWAY_KIT = ITEMS.registerItem("runway_kit", RunwayKitItem::new);
+    public static final DeferredItem<NavaidTabletItem> NAVAID_TABLET = ITEMS.registerItem("navaid_tablet", NavaidTabletItem::new);
 
     private static final ResourceKey<net.minecraft.world.item.CreativeModeTab> AIRCRAFT_TAB = ResourceKey.create(
             Registries.CREATIVE_MODE_TAB, ResourceLocation.fromNamespaceAndPath("immersive_aircraft", "immersive_aircraft"));
@@ -71,6 +72,7 @@ public final class MiniBiplaneMod {
                 event.accept(VOR_ITEM);
                 event.accept(ILS_ITEM);
                 event.accept(RUNWAY_KIT);
+                event.accept(NAVAID_TABLET);
             }
         });
     }
