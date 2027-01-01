@@ -34,7 +34,7 @@ public final class Autopilot {
     private static Autopilot current;
 
     private final MiniBiplaneEntity plane;
-    public int speed = MAX_SPEED, heading, altitude = 200;
+    public int speed = MAX_SPEED, heading, altitude = 120;
     public boolean holdSpeed, holdHeading, holdAltitude, takeoff;
     public float inputX, inputY, inputZ;
 
