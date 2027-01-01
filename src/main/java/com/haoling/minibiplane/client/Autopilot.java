@@ -402,6 +402,9 @@ public final class Autopilot {
         }
         takeoffYaw = plane.getYRot();
         takeoffY = plane.getY();
+        if (nav && station() != null && !received(station())) {
+            legYaw = takeoffYaw;
+        }
         if (altitude < takeoffY + 15) {
             altitude = Mth.clamp((int) takeoffY + 30, MIN_ALTITUDE, MAX_ALTITUDE);
         }
@@ -479,7 +482,9 @@ public final class Autopilot {
             // 進入中に手を出したら、全部手動に渡す
             disengage();
         }
-        if (roll) {
+        // 離陸する前の地上では、向きは手で合わせる。合わせても NAV などは外さない
+        boolean taxi = plane.onGround() && !takeoff && !approach;
+        if (roll && !taxi) {
             holdHeading = takeoff = false;
         }
         if (stick) {
@@ -527,7 +532,7 @@ public final class Autopilot {
             // NAV を切ったときに今の向きを保てるよう、選んだ方位も合わせておく
             heading = Math.floorMod(Math.round(yaw + 180), 360);
         }
-        inputX = holdHeading ? steer(takeoff ? takeoffYaw : yaw) : x;
+        inputX = holdHeading && !taxi ? steer(takeoff ? takeoffYaw : yaw) : x;
         inputZ = holdAltitude ? climb() : z;
         if (holdSpeed) {
             driveThrottle();
