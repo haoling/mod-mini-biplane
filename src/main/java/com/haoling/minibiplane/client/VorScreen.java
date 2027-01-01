@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.List;
 
-/** VOR 局の名前と周波数、隣の VOR とのつながりを決める画面。つながりは、押したときにすぐ保存する。隣への方位と距離、地形を越えられる高さも出す。 */
+/** VOR 局の名前と周波数、隣の VOR とのつながりを決める画面。つながりは押したときに、名前と周波数は閉じたときに保存するので、取り消しは無い。隣への方位と距離、地形を越えられる高さも出す。 */
 public class VorScreen extends Screen {
     private static final int W = 250, ROW = 15;
     private final VorStation station;
@@ -25,7 +25,6 @@ public class VorScreen extends Screen {
     /** 最後にサーバーへ送ったつながり。 */
     private List<VorStation.Link> sent = new ArrayList<>();
     private EditBox name, frequency;
-    private Button done;
     private int left, top, age;
 
     public VorScreen(VorStation station) {
@@ -73,7 +72,6 @@ public class VorScreen extends Screen {
         left = (width - W) / 2;
         top = Math.max(2, height / 2 - 115);
         int buttons = top + 76 + Math.max(1, others.size()) * ROW + 6;
-        done = Button.builder(CommonComponents.GUI_DONE, b -> save()).bounds(left, buttons, W / 2 - 2, 20).build();
         name = new EditBox(font, left + 80, top + 16, 80, 18, Component.translatable("minibiplane.vor.name"));
         name.setMaxLength(VorStation.MAX_NAME);
         name.setValue(oldName);
@@ -91,8 +89,7 @@ public class VorScreen extends Screen {
                 sendLinks();
             }).bounds(left, top + 76 + i * ROW, 60, ROW - 1).build());
         }
-        addRenderableWidget(done);
-        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(left + W / 2 + 2, buttons, W / 2 - 2, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).bounds(left, buttons, W, 20).build());
         setInitialFocus(name);
         validate();
     }
@@ -113,9 +110,7 @@ public class VorScreen extends Screen {
     }
 
     private void validate() {
-        boolean ok = parse() >= 0;
-        frequency.setTextColor(ok ? 0xE0E0E0 : 0xFF5555);
-        done.active = ok && !name.getValue().isBlank();
+        frequency.setTextColor(parse() >= 0 ? 0xE0E0E0 : 0xFF5555);
     }
 
     private List<VorStation.Link> links() {
@@ -128,21 +123,23 @@ public class VorScreen extends Screen {
         return links;
     }
 
-    /** つながりだけを保存する。名前と周波数は、完了を押すまで元のまま。 */
+    /** つながりだけを保存する。名前と周波数は、閉じるまで元のまま。 */
     private void sendLinks() {
         sent = links();
         PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), station.name(), station.frequency(), 0, List.of(), 0, sent, List.of()));
     }
 
-    private void save() {
+    /** 正しくない名前や周波数は、サーバーが元の値のままにする。 */
+    @Override
+    public void onClose() {
         PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), name.getValue(), parse(), 0, List.of(), 0, links(), List.of()));
-        onClose();
+        super.onClose();
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        if ((key == 257 || key == 335) && done.active) {
-            save();
+        if (key == 257 || key == 335) {
+            onClose();
             return true;
         }
         return super.keyPressed(key, scan, modifiers);
