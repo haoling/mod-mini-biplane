@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "minibiplane:block/stop_line"
+    },
+    "facing=east": {
+      "model": "minibiplane:block/stop_line",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "minibiplane:block/stop_line",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "minibiplane:block/stop_line",
+      "y": 270
+    }
+  }
+}

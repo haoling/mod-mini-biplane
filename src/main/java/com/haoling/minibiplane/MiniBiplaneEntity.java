@@ -26,6 +26,15 @@ public class MiniBiplaneEntity extends AirplaneEntity {
     private static final float TAKEOFF_THRUST = 0.135f;
     public static final float FLIGHT_THRUST = 0.4f;
 
+    /** 着陸後に停止線まで走るときの速さ（ブロック/tick）。負なら使わない。操縦者のクライアントだけが決める。 */
+    public double rollSpeed = -1;
+    /** 走る速さを合わせるときの、1 tick あたりの変化の上限（加速・減速）。 */
+    private static final double ROLL_ACCELERATION = 0.8 / 400, ROLL_BRAKE = 3.0 / 400;
+
+    private boolean rolling() {
+        return rollSpeed >= 0 && onGround();
+    }
+
     public MiniBiplaneEntity(EntityType<? extends AircraftEntity> type, Level level) {
         super(type, level, false);
     }
@@ -84,6 +93,14 @@ public class MiniBiplaneEntity extends AirplaneEntity {
     protected void updateController() {
         Vec3 before = getDeltaMovement();
         super.updateController();
+        if (rolling()) {
+            // 出力では細かく合わせられないので、前へ進む速さを直接決める
+            Vec3 ahead = toVec3d(getForwardDirection()).multiply(1, 0, 1).normalize();
+            double v = before.dot(ahead);
+            v += Mth.clamp(rollSpeed - v, -ROLL_BRAKE, ROLL_ACCELERATION);
+            setDeltaMovement(ahead.x * v, before.y, ahead.z * v);
+            return;
+        }
         if (movementY < 0) {
             before = before.scale(Mth.lerp(-movementY, 1.0f, getBrakeFactor()));
         }
@@ -95,7 +112,7 @@ public class MiniBiplaneEntity extends AirplaneEntity {
     /** 加速を弱めた分、地面の抵抗で止まってしまわないようにする。 */
     @Override
     protected float getGroundDecay() {
-        return takeoffRoll() ? 1.0f : super.getGroundDecay();
+        return takeoffRoll() || rolling() ? 1.0f : super.getGroundDecay();
     }
 
     /** lift を上げた分で舵が効きすぎないよう、向きの変わりやすさは元の複葉機に合わせる。 */

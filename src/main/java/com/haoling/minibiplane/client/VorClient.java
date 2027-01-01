@@ -46,7 +46,7 @@ public final class VorClient {
             }
         }
         if (station != null) {
-            Minecraft.getInstance().setScreen(new VorScreen(station));
+            Minecraft.getInstance().setScreen(station.ils() ? new IlsScreen(station) : new VorScreen(station));
         }
     }
 }

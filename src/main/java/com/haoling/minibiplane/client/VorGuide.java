@@ -36,7 +36,7 @@ final class VorGuide {
     private static final double DRAWN = 100;
 
     /** 手前の地形に隠れない線。 */
-    private static final class Lines extends RenderType {
+    static final class Lines extends RenderType {
         static final RenderType TYPE = create("minibiplane_vor_guide", DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 1536, false, false,
                 CompositeState.builder().setShaderState(RENDERTYPE_LINES_SHADER).setLineState(new RenderStateShard.LineStateShard(OptionalDouble.of(3.0)))
                         .setLayeringState(VIEW_OFFSET_Z_LAYERING).setTransparencyState(TRANSLUCENT_TRANSPARENCY).setDepthTestState(NO_DEPTH_TEST)
@@ -93,12 +93,16 @@ final class VorGuide {
     /** 線の途中に、名前・方位・距離を書く。近い向きの局どうしで重ならないよう、少しずつ上へずらす。 */
     private static void label(RenderLevelStageEvent event, PoseStack pose, MultiBufferSource.BufferSource buffers, Font font, VorStation s, Vec3 from, Vec3 way, Vec3 camera, int row) {
         double distance = s.distance(from.x, from.z);
-        Vec3 at = from.add(way.normalize().scale(Math.min(8, way.length()))).subtract(camera);
         String heading = String.format("%03d", Math.floorMod(Math.round(s.yawFrom(from.x, from.z) + 180), 360));
         Component text = Component.literal(s.name() + "  ").append(Component.translatable("minibiplane.vor.course", heading, Math.round(distance)));
+        text(event, pose, buffers, font, text, from.add(way.normalize().scale(Math.min(8, way.length()))).add(0, 0.3, 0).subtract(camera), color(distance), row);
+    }
+
+    /** カメラからの位置 at に、地形を透かして、どの距離でも同じ大きさの字を書く。row は上へずらす行数。 */
+    static void text(RenderLevelStageEvent event, PoseStack pose, MultiBufferSource.BufferSource buffers, Font font, Component text, Vec3 at, int color, int row) {
         float scale = 0.0035f * (float) Math.max(4, at.length());
         pose.pushPose();
-        pose.translate(at.x, at.y + 0.3 + row * 11 * scale, at.z);
+        pose.translate(at.x, at.y + row * 11 * scale, at.z);
         pose.mulPose(event.getCamera().rotation());
         pose.scale(scale, -scale, scale);
         // 黒いふちを先に描き切ってから、文字を重ねる
@@ -107,7 +111,7 @@ final class VorGuide {
             font.drawInBatch(text, x + d[0], -4 + d[1], 0xFF000000, false, pose.last().pose(), buffers, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
         }
         buffers.endBatch();
-        font.drawInBatch(text, x, -4, color(distance), false, pose.last().pose(), buffers, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
+        font.drawInBatch(text, x, -4, color, false, pose.last().pose(), buffers, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
         buffers.endBatch();
         pose.popPose();
     }

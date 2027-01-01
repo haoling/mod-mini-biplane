@@ -53,6 +53,11 @@ public final class MiniBiplaneMod {
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1.5f, 1200.0f).sound(SoundType.STONE).noOcclusion().noCollission()
                     .forceSolidOn().pushReaction(PushReaction.BLOCK).noLootTable().lightLevel(state -> state.getValue(RunwayBlock.PART).light ? 10 : 0));
     public static final DeferredItem<RunwayKitItem> RUNWAY_KIT = ITEMS.registerItem("runway_kit", RunwayKitItem::new);
+    public static final DeferredItem<NavaidTabletItem> NAVAID_TABLET = ITEMS.registerItem("navaid_tablet", NavaidTabletItem::new);
+
+    public static final DeferredBlock<StopLineBlock> STOP_LINE = BLOCKS.registerBlock("stop_line", StopLineBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).strength(0.5f).sound(SoundType.STONE).noOcclusion().noCollission().pushReaction(PushReaction.DESTROY));
+    public static final DeferredItem<StopLineItem> STOP_LINE_ITEM = ITEMS.registerItem("stop_line", StopLineItem::new);
 
     private static final ResourceKey<net.minecraft.world.item.CreativeModeTab> AIRCRAFT_TAB = ResourceKey.create(
             Registries.CREATIVE_MODE_TAB, ResourceLocation.fromNamespaceAndPath("immersive_aircraft", "immersive_aircraft"));
@@ -71,6 +76,8 @@ public final class MiniBiplaneMod {
                 event.accept(VOR_ITEM);
                 event.accept(ILS_ITEM);
                 event.accept(RUNWAY_KIT);
+                event.accept(NAVAID_TABLET);
+                event.accept(STOP_LINE_ITEM);
             }
         });
     }
