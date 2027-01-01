@@ -2,6 +2,7 @@
   "values": [
     "minibiplane:vor",
     "minibiplane:ils",
-    "minibiplane:runway"
+    "minibiplane:runway",
+    "minibiplane:stop_line"
   ]
 }

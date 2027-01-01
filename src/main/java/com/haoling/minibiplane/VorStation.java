@@ -134,14 +134,21 @@ public record VorStation(BlockPos pos, String name, int frequency, int course, i
         return pos.relative(ahead, i - TOUCHDOWN).relative(ahead.getClockWise(), c);
     }
 
+    /** この滑走路の p が、手前の端から何番目の列か。 */
+    public int row(BlockPos p) {
+        Direction ahead = Direction.fromYRot(course);
+        BlockPos d = p.subtract(pos);
+        return d.getX() * ahead.getStepX() + d.getZ() * ahead.getStepZ() + TOUCHDOWN;
+    }
+
     /** この滑走路の一部か。 */
     public boolean covers(BlockPos p) {
         if (runway == 0 || p.getY() != pos.getY()) {
             return false;
         }
-        Direction ahead = Direction.fromYRot(course), right = ahead.getClockWise();
+        Direction right = Direction.fromYRot(course).getClockWise();
         BlockPos d = p.subtract(pos);
-        int i = d.getX() * ahead.getStepX() + d.getZ() * ahead.getStepZ() + TOUCHDOWN, c = d.getX() * right.getStepX() + d.getZ() * right.getStepZ();
+        int i = row(p), c = d.getX() * right.getStepX() + d.getZ() * right.getStepZ();
         return i >= 0 && i < runway && Math.abs(c) <= RUNWAY_SIDE;
     }
 

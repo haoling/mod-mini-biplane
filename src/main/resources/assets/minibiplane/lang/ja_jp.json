@@ -50,5 +50,10 @@
   "minibiplane.route.found": "経路を決めました　高度 %s",
   "minibiplane.route.unchecked": "経路を決めました　高度 %s（地形が未確認の所があります）",
   "minibiplane.tablet.link": "%s - %s　Y %s 以上",
-  "minibiplane.tablet.link.unchecked": "%s - %s　地形未確認"
+  "minibiplane.tablet.link.unchecked": "%s - %s　地形未確認",
+  "block.minibiplane.stop_line": "停止線",
+  "minibiplane.stop.help": "自動着陸のあと、この線まで走ってから止まる。キットの滑走路に使うと端から端まで引ける",
+  "minibiplane.stop.drawn": "停止線を引きました（接地点から %s ブロック先）",
+  "minibiplane.stop.before": "停止線を引きました（接地点より手前なので、着陸では使われません）",
+  "minibiplane.stop.removed": "停止線を消しました"
 }

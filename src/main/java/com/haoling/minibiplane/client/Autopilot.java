@@ -5,10 +5,12 @@ import com.haoling.minibiplane.MiniBiplaneEntity;
 import immersive_aircraft.client.AircraftInput;
 import immersive_aircraft.client.KeyBindings;
 import immersive_aircraft.item.upgrade.VehicleStat;
+import com.haoling.minibiplane.StopLineBlock;
 import com.haoling.minibiplane.VorStation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -70,6 +72,12 @@ public final class Autopilot {
     private static final int APPROACH_SPEED = 120;
     /** 接地点からこれより低くなったら、降下をゆるめる。 */
     private static final double FLARE_HEIGHT = 2;
+
+    /** 着陸後に走っていく停止線の、接地点からの距離。無ければ NaN。 */
+    private double stopAt = Double.NaN;
+    /** 停止線を探す距離と、線まで走る速さ・減速（ブロック/秒）。 */
+    private static final int STOP_SEARCH = 200;
+    private static final double ROLL_SPEED = 2.5, ROLL_DECELERATION = 1, MAX_ROLL_DECELERATION = 3;
 
     private float takeoffYaw;
     private double takeoffY;
@@ -154,6 +162,7 @@ public final class Autopilot {
 
     private void cancelApproach() {
         approach = localizer = glide = flare = rollout = curving = false;
+        stopAt = Double.NaN;
     }
 
     @Nullable
@@ -476,6 +485,7 @@ public final class Autopilot {
     /** x, y, z は手動の入力。操縦桿を動かしたら、その分だけオートパイロットを外す。 */
     public void tick(float x, float y, float z) {
         boolean before = engaged();
+        plane.rollSpeed = -1;
         // マウス操縦の入力は無視し、キーとゲームパッドだけを見る
         boolean roll = AircraftInput.axis(KeyBindings.left, KeyBindings.right) != 0, stick = AircraftInput.axis(KeyBindings.push, KeyBindings.pull) != 0;
         if (approach && (roll || stick || y != 0)) {
@@ -514,6 +524,17 @@ public final class Autopilot {
             inputX = steer(approachYaw(s));
             inputY = -1;
             inputZ = 0;
+            double rest = restToStopLine(s);
+            if (rest > 0.15) {
+                inputY = 0;
+                if (plane.getEngineTarget() != 0.2f) {
+                    plane.setEngineTarget(0.2f);
+                }
+                double v = plane.getDeltaMovement().horizontalDistance() * 20;
+                // 速いうちはそのまま減速し、遅ければ走る速さまで上げる
+                plane.rollSpeed = Math.min(Math.max(ROLL_SPEED, v - 0.5), Math.sqrt(2 * ROLL_DECELERATION * rest)) / 20;
+                return;
+            }
             if (plane.getDeltaMovement().length() < 0.01 && plane.getEngineTarget() == 0) {
                 disengage();
                 heading = currentHeading();
@@ -537,6 +558,27 @@ public final class Autopilot {
         if (holdSpeed) {
             driveThrottle();
         }
+    }
+
+    /** 停止線まであと何ブロックか。線が無いか、もう越えていれば 0 以下。 */
+    private double restToStopLine(VorStation s) {
+        double past = -s.along(plane.getX(), plane.getZ());
+        ClientLevel level = Minecraft.getInstance().level;
+        if (Double.isNaN(stopAt) && level != null && plane.getDeltaMovement().horizontalDistance() > 0.01) {
+            Direction ahead = Direction.fromYRot(s.course()), right = ahead.getClockWise();
+            double v = plane.getDeltaMovement().horizontalDistance() * 20;
+            // 止まりきれないほど近い線は、越えたものとみなして次を探す
+            int first = (int) Math.ceil(past + v * v / 2 / MAX_ROLL_DECELERATION);
+            for (int i = first; i < first + STOP_SEARCH && Double.isNaN(stopAt); i++) {
+                for (int c = -VorStation.RUNWAY_SIDE; c <= VorStation.RUNWAY_SIDE; c++) {
+                    BlockPos p = s.pos().relative(ahead, i).relative(right, c);
+                    if (StopLineBlock.isLine(level.getBlockState(p)) || StopLineBlock.isLine(level.getBlockState(p.below())) || StopLineBlock.isLine(level.getBlockState(p.above()))) {
+                        stopAt = i;
+                    }
+                }
+            }
+        }
+        return Double.isNaN(stopAt) ? 0 : stopAt - past;
     }
 
     private float steer(float yaw) {

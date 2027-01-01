@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.FluidState;
@@ -49,16 +50,18 @@ public class RunwayBlock extends Block {
 
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
+    /** 停止線が引いてあるか。 */
+    public static final BooleanProperty STOP = BooleanProperty.create("stop");
     private static final VoxelShape SHAPE = box(0, 0, 0, 16, 1, 16);
 
     public RunwayBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, Part.PLAIN));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, Part.PLAIN).setValue(STOP, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, PART);
+        builder.add(FACING, PART, STOP);
     }
 
     @Override
@@ -112,13 +115,20 @@ public class RunwayBlock extends Block {
         super.onRemove(state, level, pos, newState, moved);
     }
 
-    /** 壊した人には、キットをそのまま返す。 */
+    /** 壊した人には、キットと、引いてあった停止線を返す。 */
     @Override
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest, FluidState fluid) {
         VorStation station = level instanceof ServerLevel server ? VorData.get(server).runwayAt(pos) : null;
+        int lines = 0;
+        for (int i = 0; station != null && i < station.runway(); i++) {
+            lines += StopLineBlock.isLine(level.getBlockState(station.tile(i, 0))) ? 1 : 0;
+        }
         boolean removed = super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         if (removed && station != null && !player.isCreative()) {
             popResource(level, pos, RunwayKitItem.withLength(station.runway()));
+            if (lines > 0) {
+                popResource(level, pos, new ItemStack(MiniBiplaneMod.STOP_LINE_ITEM.get(), lines));
+            }
         }
         return removed;
     }
