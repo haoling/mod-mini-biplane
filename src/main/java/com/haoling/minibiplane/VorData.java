@@ -76,18 +76,23 @@ public final class VorData extends SavedData {
         return List.copyOf(stations.values());
     }
 
-    /** 空いている番号と周波数を付けて登録する。course は ILS の着陸の向きで、VOR なら -1。 */
+    /** 空いている名前（VOR は地名のような名前、ILS は番号）と周波数を付けて登録する。course は ILS の着陸の向きで、VOR なら -1。 */
     void add(ServerLevel level, BlockPos pos, int course, int runway) {
-        String prefix = course < 0 ? "VOR" : "ILS";
         Set<String> names = new HashSet<>();
         Set<Integer> frequencies = new HashSet<>();
         stations.values().forEach(s -> {
             names.add(s.name());
             frequencies.add(s.frequency());
         });
-        int n = 1;
-        while (names.contains(prefix + n)) {
-            n++;
+        String name;
+        if (course < 0) {
+            name = VorNames.create(level.random, names);
+        } else {
+            int n = 1;
+            while (names.contains("ILS" + n)) {
+                n++;
+            }
+            name = "ILS" + n;
         }
         int frequency = course < 0 ? 11300 : 10810;
         for (int i = 0; i < 100 && frequencies.contains(frequency); i++) {
@@ -96,7 +101,7 @@ public final class VorData extends SavedData {
                 frequency = VorStation.MIN_FREQUENCY;
             }
         }
-        put(level, new VorStation(pos.immutable(), prefix + n, frequency, course, course < 0 ? 0 : VorStation.DEFAULT_SLOPE, runway));
+        put(level, new VorStation(pos.immutable(), name, frequency, course, course < 0 ? 0 : VorStation.DEFAULT_SLOPE, runway));
     }
 
     void edit(ServerLevel level, BlockPos pos, String name, int frequency, int slope, List<BlockPos> star, int straight, List<VorStation.Link> links, List<BlockPos> sid) {

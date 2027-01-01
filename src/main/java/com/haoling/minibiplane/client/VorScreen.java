@@ -1,5 +1,6 @@
 package com.haoling.minibiplane.client;
 
+import com.haoling.minibiplane.VorNames;
 import com.haoling.minibiplane.VorNetwork;
 import com.haoling.minibiplane.VorStation;
 import net.minecraft.client.Minecraft;
@@ -9,10 +10,13 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.RandomSource;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** VOR 局の名前と周波数、隣の VOR とのつながりを決める画面。つながりは押したときに、名前と周波数は閉じたときに保存するので、取り消しは無い。隣への方位と距離、地形を越えられる高さも出す。 */
 public class VorScreen extends Screen {
@@ -82,6 +86,11 @@ public class VorScreen extends Screen {
         frequency.setResponder(s -> validate());
         addRenderableWidget(name);
         addRenderableWidget(frequency);
+        addRenderableWidget(Button.builder(Component.translatable("minibiplane.vor.rename"), b -> {
+            Set<String> used = VorClient.nearest(0, 0).stream().map(VorStation::name).collect(Collectors.toSet());
+            used.add(name.getValue());
+            name.setValue(VorNames.create(RandomSource.create(), used));
+        }).bounds(left + 166, top + 15, W - 166, 20).build());
         for (int i = 0; i < others.size(); i++) {
             int n = i;
             addRenderableWidget(Button.builder(Component.literal(others.get(i).name()), b -> {
