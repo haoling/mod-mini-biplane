@@ -16,7 +16,7 @@ import java.util.function.IntSupplier;
 
 /** B787 の操作パネル（MCP）風の画面。開いている間も飛び続ける。 */
 public class PanelScreen extends Screen {
-    private static final int W = 254, H = 134;
+    private static final int W = 254, H = 152;
     private static final int PANEL = 0xE03A3F46, EDGE = 0xFF60676F, WINDOW = 0xFF101214, DIGIT = 0xFFF2F2F2, LABEL = 0xFFC8CDD2, LIT = 0xFF40FF70, UNLIT = 0xFF565C63, HOVER = 0xFF6E757D;
 
     private record Dial(int x, String label, IntSupplier value, IntConsumer change, Runnable sync) {
@@ -33,9 +33,11 @@ public class PanelScreen extends Screen {
 
     /** 局を選ぶ窓。飛んでいるうちに近い順が入れ替わっても選択が動かないよう、開いたときの順で覚える。 */
     private static final int VOR_X = 8, VOR_Y = 68, VOR_W = 114;
-    private static final int ILS_Y = 106;
+    private static final int ILS_Y = 124;
     private List<VorStation> stations = List.of(), runways = List.of();
     private int index;
+    /** 経路を決めた結果。出ている間は、下の説明の代わりに見せる。 */
+    private Component notice;
 
     @Nullable
     private VorStation selected() {
@@ -65,13 +67,14 @@ public class PanelScreen extends Screen {
         keys.add(new Key(128, 70, 36, "ADD", () -> false, () -> selected() != null, () -> ap.addToRoute(selected())));
         keys.add(new Key(168, 70, 36, "CLR", () -> false, () -> !ap.route.isEmpty(), ap::clearRoute));
         keys.add(new Key(208, 70, 38, "NAV", () -> ap.nav, () -> ap.nav || ap.station() != null, ap::toggleNav));
+        keys.add(new Key(128, 89, 76, "AUTO RTE", () -> false, () -> ap.ilsStation() != null || selected() != null, () -> notice = ap.planRoute(selected())));
         keys.add(new Key(208, 89, 38, "MAP", () -> RouteMap.shown, () -> true, () -> RouteMap.shown = !RouteMap.shown));
-        keys.add(new Key(208, 108, 38, "APP", () -> ap.approach, () -> ap.approach || ap.ilsStation() != null && !plane.onGround() || ap.takeoff, ap::toggleApproach));
+        keys.add(new Key(208, 126, 38, "APP", () -> ap.approach || ap.armed, () -> ap.approach || ap.armed || ap.ilsStation() != null, ap::toggleApproach));
     }
 
     /** ILS を選ぶ。「なし」も含めて順に回る。 */
     private void selectIls(int step) {
-        if (step == 0 || ap.approach) {
+        if (step == 0 || ap.approach || ap.armed) {
             return;
         }
         int now = 0;
@@ -137,9 +140,10 @@ public class PanelScreen extends Screen {
             g.drawCenteredString(font, k.label, left + k.x + k.w / 2, top + k.y + 2, enabled || lit ? DIGIT : 0xFF85898E);
         }
         renderRoute(g, mouseX, mouseY);
-        int half = font.width(Component.translatable("minibiplane.panel.help")) / 2 + 4;
+        Component line = notice == null ? Component.translatable("minibiplane.panel.help") : notice;
+        int half = font.width(line) / 2 + 4;
         g.fill(width / 2 - half, top + H + 2, width / 2 + half, top + H + 16, 0xB0000000);
-        g.drawCenteredString(font, Component.translatable("minibiplane.panel.help"), width / 2, top + H + 5, DIGIT);
+        g.drawCenteredString(font, line, width / 2, top + H + 5, notice == null ? DIGIT : LIT);
     }
 
     private void renderRoute(GuiGraphics g, int mouseX, int mouseY) {
@@ -165,7 +169,11 @@ public class PanelScreen extends Screen {
         if (ap.route.isEmpty()) {
             line.append("--");
         }
-        g.drawString(font, font.plainSubstrByWidth(line.toString(), W - 60), left + 8, top + 95, ap.nav ? LIT : LABEL);
+        g.drawString(font, font.plainSubstrByWidth(line.toString(), W - 16), left + 8, top + 111, ap.nav ? LIT : LABEL);
+
+        // AUTO RTE の行き先。滑走路を選んであればそこ、なければ上の窓の VOR
+        VorStation goal = ap.ilsStation() == null ? s : ap.ilsStation();
+        g.drawString(font, font.plainSubstrByWidth("TO  " + (goal == null ? "--" : goal.name()), VOR_W), left + 8, top + 95, LABEL);
 
         hover = over(mouseX, mouseY, VOR_X, ILS_Y, VOR_W, DIAL_H);
         g.fill(left + VOR_X - 1, top + ILS_Y - 1, left + VOR_X + VOR_W + 1, top + ILS_Y + DIAL_H + 1, hover ? LIT : EDGE);

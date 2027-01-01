@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /** ディメンションごとの VOR 局の一覧。チャンクを読み込まなくても受信できるよう、ブロックとは別に保存する。 */
 public final class VorData extends SavedData {
@@ -34,9 +35,16 @@ public final class VorData extends SavedData {
             BlockPos pos = BlockPos.of(s.getLong("pos"));
             data.stations.put(pos, new VorStation(pos, s.getString("name"), s.getInt("frequency"),
                     s.contains("course") ? s.getInt("course") : -1, s.getInt("slope"), s.getInt("runway"),
-                    Arrays.stream(s.getLongArray("star")).mapToObj(BlockPos::of).toList(), s.contains("straight") ? s.getInt("straight") : VorStation.DEFAULT_STRAIGHT));
+                    Arrays.stream(s.getLongArray("star")).mapToObj(BlockPos::of).toList(), s.contains("straight") ? s.getInt("straight") : VorStation.DEFAULT_STRAIGHT,
+                    links(s), Arrays.stream(s.getLongArray("sid")).mapToObj(BlockPos::of).toList()));
         }
         return data;
+    }
+
+    private static List<VorStation.Link> links(CompoundTag s) {
+        long[] to = s.getLongArray("links");
+        int[] altitude = s.getIntArray("altitudes");
+        return IntStream.range(0, Math.min(to.length, altitude.length)).mapToObj(i -> new VorStation.Link(BlockPos.of(to[i]), altitude[i])).toList();
     }
 
     @Override
@@ -53,6 +61,10 @@ public final class VorData extends SavedData {
                 s.putInt("runway", station.runway());
                 s.putLongArray("star", station.star().stream().mapToLong(BlockPos::asLong).toArray());
                 s.putInt("straight", station.straight());
+                s.putLongArray("sid", station.sid().stream().mapToLong(BlockPos::asLong).toArray());
+            } else {
+                s.putLongArray("links", station.links().stream().mapToLong(l -> l.to().asLong()).toArray());
+                s.putIntArray("altitudes", station.links().stream().mapToInt(VorStation.Link::altitude).toArray());
             }
             list.add(s);
         }
@@ -87,7 +99,7 @@ public final class VorData extends SavedData {
         put(level, new VorStation(pos.immutable(), prefix + n, frequency, course, course < 0 ? 0 : VorStation.DEFAULT_SLOPE, runway));
     }
 
-    void edit(ServerLevel level, BlockPos pos, String name, int frequency, int slope, List<BlockPos> star, int straight) {
+    void edit(ServerLevel level, BlockPos pos, String name, int frequency, int slope, List<BlockPos> star, int straight, List<VorStation.Link> links, List<BlockPos> sid) {
         VorStation old = stations.get(pos);
         if (old == null) {
             return;
@@ -99,10 +111,25 @@ public final class VorData extends SavedData {
         if (frequency < VorStation.MIN_FREQUENCY || frequency > VorStation.MAX_FREQUENCY) {
             frequency = old.frequency();
         }
+        List<VorStation.Link> linked = old.ils() ? List.of() : links.stream().filter(l -> !l.to().equals(pos) && vor(l.to())
+                && stations.get(l.to()).distance(pos.getX() + 0.5, pos.getZ() + 0.5) <= VorStation.MAX_LINK).limit(VorStation.MAX_LINKS).toList();
+        if (!old.ils()) {
+            // つながりは、相手の局にも同じものを持たせる
+            stations.replaceAll((p, s) -> s.ils() || p.equals(pos) ? s
+                    : s.withLink(pos, linked.stream().filter(l -> l.to().equals(p)).map(VorStation.Link::altitude).findFirst().orElse(null)));
+        }
         put(level, new VorStation(pos, name, frequency / VorStation.FREQUENCY_STEP * VorStation.FREQUENCY_STEP,
                 old.course(), old.ils() ? Math.clamp(slope, VorStation.MIN_SLOPE, VorStation.MAX_SLOPE) : 0, old.runway(),
-                old.ils() ? star.stream().distinct().filter(p -> stations.containsKey(p) && !stations.get(p).ils()).limit(VorStation.MAX_STAR).toList() : List.of(),
-                Math.clamp(straight, VorStation.MIN_STRAIGHT, VorStation.MAX_STRAIGHT)));
+                old.ils() ? way(star) : List.of(),
+                Math.clamp(straight, VorStation.MIN_STRAIGHT, VorStation.MAX_STRAIGHT), linked, old.ils() ? way(sid) : List.of()));
+    }
+
+    private boolean vor(BlockPos p) {
+        return stations.containsKey(p) && !stations.get(p).ils();
+    }
+
+    private List<BlockPos> way(List<BlockPos> list) {
+        return list.stream().distinct().filter(this::vor).limit(VorStation.MAX_STAR).toList();
     }
 
     @Nullable
@@ -127,8 +154,7 @@ public final class VorData extends SavedData {
 
     void remove(ServerLevel level, BlockPos pos) {
         if (stations.remove(pos) != null) {
-            // 無くなった VOR は、ILS の進入経路からも外す
-            stations.replaceAll((p, s) -> s.star().contains(pos) ? s.withApproach(s.slope(), s.star().stream().filter(q -> !q.equals(pos)).toList(), s.straight()) : s);
+            stations.replaceAll((p, s) -> s.without(pos));
             changed(level);
         }
     }

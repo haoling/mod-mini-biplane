@@ -54,6 +54,15 @@ final class StationMap {
                         addIls(ils, s, VorData.get(level));
                     } else {
                         vor.put(id(s), symbol(s, VOR_COLOR, "<path d='M8 2h8l6 10-6 10H8L2 12z'/><circle cx='12' cy='12' r='1.5'/>", s.frequencyText()));
+                        for (VorStation.Link l : s.links()) {
+                            VorStation n = VorData.get(level).at(l.to());
+                            if (n != null && s.pos().compareTo(n.pos()) < 0) {
+                                double y = l.altitude() == VorStation.UNCHECKED ? Math.max(s.pos().getY(), n.pos().getY()) + 1 : l.altitude();
+                                vor.put(id(s) + "_" + id(n), LineMarker.builder().label(escape(s.name()) + " - " + escape(n.name()))
+                                        .line(new Line(new Vector3d(s.pos().getX() + 0.5, y, s.pos().getZ() + 0.5), new Vector3d(n.pos().getX() + 0.5, y, n.pos().getZ() + 0.5)))
+                                        .lineColor(new Color(0x1F, 0x5F, 0xD0, 0.8f)).lineWidth(2).depthTestEnabled(false).centerPosition().build());
+                            }
+                        }
                     }
                 }
                 put(map, MiniBiplaneMod.MOD_ID + "-vor", vor);

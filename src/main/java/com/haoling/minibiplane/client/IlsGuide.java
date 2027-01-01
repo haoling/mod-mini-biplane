@@ -42,6 +42,8 @@ import java.util.List;
 final class IlsGuide {
     private static final int COUNT = 4, STEP = 10;
     private static final double SHOWN = 600, KEPT = 64;
+    private static final double LINK_SHOWN = 400;
+    private static final int LINK = 0xC090FF;
     private static final int VOR_COUNT = 8;
     private static final double VOR_SHOWN = 2000;
     /** 高度の札。近くは MARK ブロックごと、遠くはその倍の間隔で出す。 */
@@ -197,6 +199,10 @@ final class IlsGuide {
         for (Approach a : approaches) {
             lines(a, pose, lines, camera);
         }
+        List<Link> links = tablet ? links(camera) : List.of();
+        for (Link l : links) {
+            line(pose, lines, camera, l.color(), l.from(), l.to());
+        }
         buffers.endBatch(VorGuide.Lines.TYPE);
         Labels labels = new Labels(event, pose, buffers, mc.font, camera);
         for (Approach a : approaches) {
@@ -211,6 +217,9 @@ final class IlsGuide {
         for (Approach a : approaches) {
             marks(a, labels, camera);
         }
+        for (Link l : links) {
+            labels.add(l.text(), l.near(), l.color(), 0, false);
+        }
         if (tablet) {
             // 遠い局の札は、描ける範囲まで手前に寄せる
             VorClient.nearest(camera.x, camera.z).stream().filter(s -> s.distance(camera.x, camera.z) <= VOR_SHOWN).limit(VOR_COUNT).forEach(s -> {
@@ -220,6 +229,36 @@ final class IlsGuide {
             });
         }
         RenderSystem.setShaderFogStart(fog);
+    }
+
+    /** 見える範囲に切り取った、VOR どうしのつながり。near は今いる所にいちばん近い点。 */
+    private record Link(Vec3 from, Vec3 to, Vec3 near, int color, Component text) {
+    }
+
+    private static List<Link> links(Vec3 camera) {
+        List<Link> list = new ArrayList<>();
+        for (VorStation a : VorClient.nearest(camera.x, camera.z)) {
+            for (VorStation.Link l : a.links()) {
+                VorStation b = VorClient.at(l.to());
+                // 両方の局が持っているので、片方からだけ描く
+                if (b == null || a.pos().compareTo(b.pos()) > 0) {
+                    continue;
+                }
+                boolean unchecked = l.altitude() == VorStation.UNCHECKED;
+                double y = unchecked ? Autopilot.CRUISE : l.altitude();
+                Vec3 p = new Vec3(a.pos().getX() + 0.5, y, a.pos().getZ() + 0.5), q = new Vec3(b.pos().getX() + 0.5, y, b.pos().getZ() + 0.5), way = q.subtract(p);
+                double length = way.length(), t = Math.clamp(camera.subtract(p).dot(way) / Math.max(1, length), 0, length);
+                Vec3 dir = way.normalize(), near = p.add(dir.scale(t));
+                if (near.distanceTo(camera) > LINK_SHOWN) {
+                    continue;
+                }
+                // すぐ頭の上だと見づらいので、札は近い方の局から少し離す
+                Vec3 label = p.add(dir.scale(Math.clamp(t, Math.min(40, length / 2), Math.max(length - 40, length / 2))));
+                list.add(new Link(p.add(dir.scale(Math.max(0, t - LINK_SHOWN))), p.add(dir.scale(Math.min(length, t + LINK_SHOWN))), label, 0xFF000000 | (unchecked ? UNSEEN : LINK),
+                        unchecked ? Component.translatable("minibiplane.tablet.link.unchecked", a.name(), b.name()) : Component.translatable("minibiplane.tablet.link", a.name(), b.name(), l.altitude())));
+            }
+        }
+        return list;
     }
 
     /** コースの途中に、そこを通るときの高さと、接地点までの残りを出す。経路の VOR の上には、間隔によらず必ず候補に入れる。 */

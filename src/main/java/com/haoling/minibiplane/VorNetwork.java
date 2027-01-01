@@ -34,11 +34,19 @@ public final class VorNetwork {
         }
     }
 
-    public record Edit(BlockPos pos, String name, int frequency, int slope, List<BlockPos> star, int straight) implements CustomPacketPayload {
+    public record Edit(BlockPos pos, String name, int frequency, int slope, List<BlockPos> star, int straight, List<VorStation.Link> links, List<BlockPos> sid) implements CustomPacketPayload {
         static final Type<Edit> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(MiniBiplaneMod.MOD_ID, "vor_edit"));
-        static final StreamCodec<FriendlyByteBuf, Edit> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, Edit::pos, ByteBufCodecs.stringUtf8(64), Edit::name, ByteBufCodecs.VAR_INT, Edit::frequency,
-                ByteBufCodecs.VAR_INT, Edit::slope, VorStation.STAR_CODEC, Edit::star, ByteBufCodecs.VAR_INT, Edit::straight, Edit::new);
+        static final StreamCodec<FriendlyByteBuf, Edit> CODEC = StreamCodec.of((buf, e) -> {
+            buf.writeBlockPos(e.pos);
+            buf.writeUtf(e.name, 64);
+            buf.writeVarInt(e.frequency);
+            buf.writeVarInt(e.slope);
+            VorStation.STAR_CODEC.encode(buf, e.star);
+            buf.writeVarInt(e.straight);
+            VorStation.Link.CODEC.encode(buf, e.links);
+            VorStation.STAR_CODEC.encode(buf, e.sid);
+        }, buf -> new Edit(buf.readBlockPos(), buf.readUtf(64), buf.readVarInt(), buf.readVarInt(), VorStation.STAR_CODEC.decode(buf), buf.readVarInt(),
+                VorStation.Link.CODEC.decode(buf), VorStation.STAR_CODEC.decode(buf)));
 
         @Override
         public Type<Edit> type() {
@@ -47,7 +55,7 @@ public final class VorNetwork {
     }
 
     static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("4");
+        PayloadRegistrar registrar = event.registrar("5");
         registrar.playToClient(Stations.TYPE, Stations.CODEC, (payload, context) -> VorClient.receive(payload.stations()));
         registrar.playToServer(Edit.TYPE, Edit.CODEC, (payload, context) -> {
             if (!(context.player() instanceof ServerPlayer player) || !player.mayBuild()) {
@@ -55,7 +63,8 @@ public final class VorNetwork {
             }
             VorStation station = VorData.get(player.serverLevel()).at(payload.pos());
             if (station != null && player.canInteractWithBlock(station.nearestPart(player.blockPosition()), 4.0)) {
-                VorData.get(player.serverLevel()).edit(player.serverLevel(), payload.pos(), payload.name(), payload.frequency(), payload.slope(), payload.star(), payload.straight());
+                VorData.get(player.serverLevel()).edit(player.serverLevel(), payload.pos(), payload.name(), payload.frequency(), payload.slope(), payload.star(), payload.straight(),
+                        payload.links(), payload.sid());
             }
         });
     }

@@ -7,13 +7,16 @@ import immersive_aircraft.client.KeyBindings;
 import immersive_aircraft.item.upgrade.VehicleStat;
 import com.haoling.minibiplane.VorStation;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** 速度・方位・高度を保つオートパイロットと自動離陸。操縦者のクライアントだけで動く。 */
 public final class Autopilot {
@@ -45,6 +48,13 @@ public final class Autopilot {
     public boolean nav, holding;
     /** 今の区間のコース（yaw）。局を受信できない間は、この向きに飛ぶ。 */
     private float legYaw;
+    /** 今の区間の出発点の局。経路の最初の区間なら null。 */
+    @Nullable
+    private BlockPos passed;
+    /** 経路の、局から局への区間ごとの越えられる高さ。経路が変わるまで使い回す。 */
+    private final Map<List<BlockPos>, Integer> floors = new HashMap<>();
+    /** 地上で APP を入れてある。離陸と同時に進入の待機に入る。 */
+    public boolean armed;
 
     /** 選んだ ILS。HUD の案内は、選ぶだけで出る。 */
     @Nullable
@@ -138,7 +148,7 @@ public final class Autopilot {
     }
 
     public void disengage() {
-        holdSpeed = holdHeading = holdAltitude = takeoff = nav = false;
+        holdSpeed = holdHeading = holdAltitude = takeoff = nav = armed = false;
         cancelApproach();
     }
 
@@ -205,9 +215,15 @@ public final class Autopilot {
             return;
         }
         VorStation s = ilsStation();
-        if (s == null || plane.onGround() && !takeoff) {
+        if (s == null) {
+            armed = false;
             return;
         }
+        if (plane.onGround() && !takeoff) {
+            armed = !armed;
+            return;
+        }
+        armed = false;
         if (!nav && !holdHeading) {
             heading = currentHeading();
         }
@@ -319,6 +335,8 @@ public final class Autopilot {
 
     public void clearRoute() {
         route.clear();
+        floors.clear();
+        passed = null;
         nav = holding = false;
     }
 
@@ -355,7 +373,7 @@ public final class Autopilot {
         double distance = station.distance(plane.getX(), plane.getZ());
         if (!holding && distance < PASS_DISTANCE) {
             if (route.size() > 1) {
-                route.removeFirst();
+                passed = route.removeFirst();
                 VorStation next = station();
                 if (next != null) {
                     // 次の区間のコースは、地図のように局から局への方位で決まる
@@ -391,6 +409,65 @@ public final class Autopilot {
         throttle = 1;
         throttleTrim = 0;
         takeoff = holdSpeed = holdHeading = holdAltitude = true;
+        if (armed) {
+            toggleApproach();
+        }
+    }
+
+    /** AUTO ボタン。選んだ滑走路（無ければ vor）まで経路を探して、NAV と APP を入れる。地上なら、あとは離陸するだけになる。結果の知らせを返す。 */
+    public Component planRoute(@Nullable VorStation vor) {
+        ClientLevel level = Minecraft.getInstance().level;
+        VorStation s = ilsStation();
+        if (level == null || s == null && vor == null) {
+            return Component.empty();
+        }
+        RouteFinder.Plan plan = RouteFinder.find(level, plane.getX(), plane.getZ(), plane.onGround(), s, vor);
+        if (plan.route() == null) {
+            return Component.translatable("minibiplane.route.none", plan.from().name(), plan.to() == null ? s.name() : plan.to().name());
+        }
+        clearRoute();
+        if (approach) {
+            cancelApproach();
+        }
+        plan.route().stream().map(VorClient::at).forEach(this::addToRoute);
+        if (plan.altitude() != VorStation.UNCHECKED) {
+            altitude = Mth.clamp(Math.max(altitude, plan.altitude()), MIN_ALTITUDE, MAX_ALTITUDE);
+        }
+        if (station() != null) {
+            toggleNav();
+        }
+        if (!plane.onGround()) {
+            trim = holdAltitude ? trim : 0;
+            holdAltitude = true;
+            if (!holdSpeed) {
+                toggleSpeed();
+            }
+        }
+        if (s != null) {
+            armed = false;
+            toggleApproach();
+        }
+        return Component.translatable(plan.unchecked() ? "minibiplane.route.unchecked" : "minibiplane.route.found", altitude);
+    }
+
+    /** これから通る区間を全部越えられる高さ。降り始めても、これより下へは行かない。 */
+    private int routeFloor() {
+        ClientLevel level = Minecraft.getInstance().level;
+        int floor = VorStation.UNCHECKED;
+        BlockPos from = passed;
+        for (BlockPos to : route) {
+            VorStation a = from == null ? null : VorClient.at(from), b = VorClient.at(to);
+            if (a != null && b != null && level != null) {
+                // 地形が未確認の区間は、飛んでいるうちに見えてくるので、1 秒ごとに調べ直す
+                List<BlockPos> leg = List.of(from, to);
+                if (!floors.containsKey(leg) || floors.get(leg) == VorStation.UNCHECKED && plane.tickCount % 20 == 0) {
+                    floors.put(leg, RouteFinder.altitude(level, a, b));
+                }
+                floor = Math.max(floor, floors.get(leg));
+            }
+            from = to;
+        }
+        return floor;
     }
 
     /** x, y, z は手動の入力。操縦桿を動かしたら、その分だけオートパイロットを外す。 */
@@ -480,6 +557,10 @@ public final class Autopilot {
                 x = p.getX() + 0.5;
                 z = p.getZ() + 0.5;
             }
+        }
+        int floor = nav && !holding ? routeFloor() : VorStation.UNCHECKED;
+        if (floor > s.pos().getY() + rest * s.slopeTan()) {
+            return (floor - plane.getY()) * 0.5;
         }
         double off = plane.getY() - s.pos().getY() - rest * s.slopeTan();
         return -plane.getDeltaMovement().horizontalDistance() * 20 * s.slopeTan() - off * 0.5;

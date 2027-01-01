@@ -64,6 +64,16 @@ final class RouteMap {
         VorStation ils = ap.ilsStation();
         String label = plan ? layoutPlan(route, ils) : layoutTrack(route, ils, heading);
 
+        if (plan) {
+            for (VorStation s : VorClient.nearest(planeX, planeZ)) {
+                for (VorStation.Link l : s.links()) {
+                    VorStation n = VorClient.at(l.to());
+                    if (n != null && s.pos().compareTo(n.pos()) < 0) {
+                        segment(s.pos().getX() + 0.5, s.pos().getZ() + 0.5, n.pos().getX() + 0.5, n.pos().getZ() + 0.5, FRAME);
+                    }
+                }
+            }
+        }
         for (VorStation s : VorClient.nearest(planeX, planeZ, true)) {
             runway(s, s == ils || s.equals(ils) ? WHITE : DIM);
         }

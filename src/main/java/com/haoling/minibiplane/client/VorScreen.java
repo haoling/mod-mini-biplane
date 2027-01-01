@@ -2,6 +2,7 @@ package com.haoling.minibiplane.client;
 
 import com.haoling.minibiplane.VorNetwork;
 import com.haoling.minibiplane.VorStation;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -10,45 +11,78 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** VOR 局の名前と周波数を決める画面。近くの局への方位と距離も出す。 */
+/** VOR 局の名前と周波数、隣の VOR とのつながりを決める画面。隣への方位と距離、地形を越えられる高さも出す。 */
 public class VorScreen extends Screen {
+    private static final int W = 250, ROW = 15;
     private final VorStation station;
+    /** 並べる局と、そこまで越えられる高さ、つないであるか。 */
+    private final List<VorStation> others;
+    private final int[] altitudes;
+    private final boolean[] linked;
     private EditBox name, frequency;
     private Button done;
-    private int top;
+    private int left, top, age;
 
     public VorScreen(VorStation station) {
         super(Component.translatable("block.minibiplane.vor"));
         this.station = station;
+        double x = station.pos().getX() + 0.5, z = station.pos().getZ() + 0.5;
+        List<VorStation> all = VorClient.nearest(x, z).stream().filter(s -> !s.pos().equals(station.pos()) && s.distance(x, z) <= VorStation.MAX_LINK).toList();
+        // つないである局は、遠くても必ず並べる
+        List<VorStation> list = new ArrayList<>(all.stream().filter(s -> station.linkTo(s.pos()) != null).limit(VorStation.MAX_LINKS).toList());
+        all.stream().filter(s -> station.linkTo(s.pos()) == null).limit(VorStation.MAX_LINKS - list.size()).forEach(list::add);
+        others = list;
+        altitudes = new int[list.size()];
+        survey();
+        linked = new boolean[list.size()];
+        for (int i = 0; i < linked.length; i++) {
+            linked[i] = station.linkTo(list.get(i).pos()) != null;
+        }
+    }
+
+    private void survey() {
+        for (int i = 0; i < altitudes.length; i++) {
+            altitudes[i] = RouteFinder.altitude(Minecraft.getInstance().level, station, others.get(i));
+        }
+    }
+
+    /** 開いている間に地形が読み込まれたら、高さに反映する。 */
+    @Override
+    public void tick() {
+        if (++age % 20 == 0) {
+            survey();
+        }
     }
 
     @Override
     protected void init() {
         String oldName = name == null ? station.name() : name.getValue();
         String oldFrequency = frequency == null ? station.frequencyText() : frequency.getValue();
-        int left = width / 2 - 100;
-        top = Math.max(10, height / 2 - 95);
-        done = Button.builder(CommonComponents.GUI_DONE, b -> save()).bounds(left, buttons(), 98, 20).build();
-        name = new EditBox(font, left + 80, top + 24, 120, 20, Component.translatable("minibiplane.vor.name"));
+        left = (width - W) / 2;
+        top = Math.max(2, height / 2 - 115);
+        int buttons = top + 76 + Math.max(1, others.size()) * ROW + 6;
+        done = Button.builder(CommonComponents.GUI_DONE, b -> save()).bounds(left, buttons, W / 2 - 2, 20).build();
+        name = new EditBox(font, left + 80, top + 16, 80, 18, Component.translatable("minibiplane.vor.name"));
         name.setMaxLength(VorStation.MAX_NAME);
         name.setValue(oldName);
         name.setResponder(s -> validate());
-        frequency = new EditBox(font, left + 80, top + 50, 120, 20, Component.translatable("minibiplane.vor.frequency"));
+        frequency = new EditBox(font, left + 80, top + 38, 80, 18, Component.translatable("minibiplane.vor.frequency"));
         frequency.setMaxLength(6);
         frequency.setValue(oldFrequency);
         frequency.setResponder(s -> validate());
         addRenderableWidget(name);
         addRenderableWidget(frequency);
+        for (int i = 0; i < others.size(); i++) {
+            int n = i;
+            addRenderableWidget(Button.builder(Component.literal(others.get(i).name()), b -> linked[n] = !linked[n]).bounds(left, top + 76 + i * ROW, 60, ROW - 1).build());
+        }
         addRenderableWidget(done);
-        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(left + 102, buttons(), 98, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(left + W / 2 + 2, buttons, W / 2 - 2, 20).build());
         setInitialFocus(name);
         validate();
-    }
-
-    private int buttons() {
-        return top + 92;
     }
 
     /** 正しくなければ -1。 */
@@ -73,13 +107,19 @@ public class VorScreen extends Screen {
     }
 
     private void save() {
-        PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), name.getValue(), parse(), 0, List.of(), 0));
+        List<VorStation.Link> links = new ArrayList<>();
+        for (int i = 0; i < linked.length; i++) {
+            if (linked[i]) {
+                links.add(new VorStation.Link(others.get(i).pos(), altitudes[i]));
+            }
+        }
+        PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), name.getValue(), parse(), 0, List.of(), 0, links, List.of()));
         onClose();
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        if ((key == 257 || key == 335) && done.active) {
+        if ((key == 257 || key == 335) && done.active && !(getFocused() instanceof Button)) {
             save();
             return true;
         }
@@ -94,19 +134,23 @@ public class VorScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         super.render(g, mouseX, mouseY, partial);
-        int left = width / 2 - 100;
-        g.drawCenteredString(font, title, width / 2, top + 6, 0xFFFFFF);
-        g.drawString(font, Component.translatable("minibiplane.vor.name"), left, top + 30, 0xC0C0C0);
-        g.drawString(font, Component.translatable("minibiplane.vor.frequency"), left, top + 56, 0xC0C0C0);
-        g.drawString(font, "108.00 - 117.95 MHz", left + 80, top + 75, 0x909090);
+        g.drawCenteredString(font, title, width / 2, top + 3, 0xFFFFFF);
+        g.drawString(font, Component.translatable("minibiplane.vor.name"), left, top + 21, 0xC0C0C0);
+        g.drawString(font, Component.translatable("minibiplane.vor.frequency"), left, top + 43, 0xC0C0C0);
+        g.drawString(font, "108.00 - 117.95", left + 166, top + 43, 0x909090);
+        g.drawString(font, Component.translatable(others.isEmpty() ? "minibiplane.vor.alone" : "minibiplane.vor.links"), left, top + 63, 0xC0C0C0);
         double x = station.pos().getX() + 0.5, z = station.pos().getZ() + 0.5;
-        List<VorStation> others = VorClient.nearest(x, z).stream().filter(s -> !s.pos().equals(station.pos())).limit(4).toList();
-        int y = top + 122;
-        g.drawString(font, Component.translatable(others.isEmpty() ? "minibiplane.vor.alone" : "minibiplane.vor.others"), left, y, 0xC0C0C0);
-        for (VorStation s : others) {
-            y += 12;
-            g.drawString(font, s.name(), left + 8, y, 0xFFFFFF);
-            g.drawString(font, Component.translatable("minibiplane.vor.course", String.format("%03d", Math.floorMod(Math.round(s.yawFrom(x, z) + 180), 360)), Math.round(s.distance(x, z))), left + 80, y, 0xFFFFFF);
+        for (int i = 0; i < others.size(); i++) {
+            VorStation s = others.get(i);
+            int y = top + 76 + i * ROW, color = linked[i] ? 0x40C8FF : 0x909090;
+            if (linked[i]) {
+                g.renderOutline(left, y, 60, ROW - 1, 0xFF40C8FF);
+            }
+            g.drawString(font, String.format("%03d", Math.floorMod(Math.round(s.yawFrom(x, z) + 180), 360)), left + 66, y + 3, color);
+            g.drawString(font, Math.round(s.distance(x, z)) + "m", left + 92, y + 3, color);
+            boolean unchecked = altitudes[i] == VorStation.UNCHECKED;
+            g.drawString(font, unchecked ? Component.translatable("minibiplane.vor.unchecked") : Component.translatable("minibiplane.vor.above", altitudes[i]), left + 130, y + 3,
+                    unchecked ? 0xFFD040 : color);
         }
     }
 }
