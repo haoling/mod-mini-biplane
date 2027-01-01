@@ -27,5 +27,10 @@
   "minibiplane.runway.help": "右クリック: 向いている方へ敷く　しゃがんで右クリック: 長さを変える",
   "minibiplane.runway.uneven": "平らに空いていない所が %s か所あります（X %s / Y %s / Z %s など）",
   "minibiplane.runway.denied": "ここには敷けません",
-  "minibiplane.runway.built": "滑走路を敷きました。素手でしゃがんで右クリックすると、ILS の名前などを変えられます"
+  "minibiplane.runway.built": "滑走路を敷きました。素手でしゃがんで右クリックすると、ILS の名前などを変えられます",
+  "minibiplane.approach.here": "ここに置くと RWY %s　降下角 %s°",
+  "minibiplane.approach.clear": "障害物なし",
+  "minibiplane.approach.partly": "手前 %s ブロックまで障害物なし（その先は未確認）",
+  "minibiplane.approach.blocked": "手前 %s ブロックに障害物　降下角 %s° なら越えられる",
+  "minibiplane.approach.hopeless": "手前 %s ブロックに障害物　降下角 10° でも越えられない"
 }

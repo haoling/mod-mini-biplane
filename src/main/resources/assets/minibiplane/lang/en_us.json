@@ -27,5 +27,10 @@
   "minibiplane.runway.help": "Right-click: lay ahead of you. Sneak + right-click: change length",
   "minibiplane.runway.uneven": "%s spots are not flat and clear (e.g. X %s / Y %s / Z %s)",
   "minibiplane.runway.denied": "You can't build here",
-  "minibiplane.runway.built": "Runway built. Sneak + right-click it with empty hands to edit the ILS"
+  "minibiplane.runway.built": "Runway built. Sneak + right-click it with empty hands to edit the ILS",
+  "minibiplane.approach.here": "Placed here: RWY %s   Slope %s°",
+  "minibiplane.approach.clear": "Approach clear",
+  "minibiplane.approach.partly": "Clear for %s blocks (unseen beyond)",
+  "minibiplane.approach.blocked": "Obstacle %s blocks out   Clears at %s°",
+  "minibiplane.approach.hopeless": "Obstacle %s blocks out   Too high even at 10°"
 }
