@@ -17,6 +17,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** BlueMap に VOR と ILS を、航空図のような印で出す。BlueMap が入っていないときは読み込まない。 */
@@ -50,7 +51,7 @@ final class StationMap {
                 MarkerSet vor = MarkerSet.builder().label("VOR").build(), ils = MarkerSet.builder().label("ILS").build();
                 for (VorStation s : stations) {
                     if (s.ils()) {
-                        addIls(ils, s);
+                        addIls(ils, s, VorData.get(level));
                     } else {
                         vor.put(id(s), symbol(s, VOR_COLOR, "<path d='M8 2h8l6 10-6 10H8L2 12z'/><circle cx='12' cy='12' r='1.5'/>", s.frequencyText()));
                     }
@@ -84,7 +85,7 @@ final class StationMap {
                 .position(s.pos().getX() + 0.5, s.pos().getY() + 1.0, s.pos().getZ() + 0.5).build();
     }
 
-    private static void addIls(MarkerSet set, VorStation s) {
+    private static void addIls(MarkerSet set, VorStation s, VorData data) {
         // 着陸の向きの矢印。北が上の地図での向きに合わせて回す
         int heading = Math.floorMod(s.course() + 180, 360);
         set.put(id(s), symbol(s, ILS_COLOR, "<path transform='rotate(" + heading + " 12 12)' d='M12 2l7 9h-4v11H9V11H5z'/>",
@@ -95,10 +96,29 @@ final class StationMap {
                     .shape(new Shape(flat(s, near, w), flat(s, far, w), flat(s, far, -w), flat(s, near, -w)), s.pos().getY() + 0.3f)
                     .lineColor(new Color(0xC2, 0x20, 0x8F, 1f)).lineWidth(2).fillColor(new Color(0x30, 0x30, 0x34, 0.8f)).depthTestEnabled(false).centerPosition().build());
         }
+        addStar(set, s, data);
+        if (!s.star().isEmpty()) {
+            return;
+        }
         // 進入コース。降下角に沿った高さの、細長い矢羽根
         set.put(id(s) + "_course", LineMarker.builder().label(escape(s.name()) + " RWY " + s.runwayNumber())
                 .line(new Line(point(s, 0, 0), point(s, COURSE_LENGTH, COURSE_WIDTH), point(s, COURSE_LENGTH - 15, 0),
                         point(s, COURSE_LENGTH, -COURSE_WIDTH), point(s, 0, 0), point(s, COURSE_LENGTH - 15, 0)))
+                .lineColor(new Color(0xC2, 0x20, 0x8F, 0.9f)).lineWidth(3).depthTestEnabled(false).centerPosition().build());
+    }
+
+    /** 進入経路を通る ILS の、曲がるコース。 */
+    private static void addStar(MarkerSet set, VorStation s, VorData data) {
+        ApproachPath path = ApproachPath.of(s, data::at);
+        if (!path.curved()) {
+            return;
+        }
+        List<Vector3d> points = new ArrayList<>();
+        for (int i = 0; i < path.length(); i += 10) {
+            points.add(new Vector3d(path.x(i, 0), path.y(i) + 0.5, path.z(i, 0)));
+        }
+        points.add(new Vector3d(path.x(path.length(), 0), path.y(path.length()) + 0.5, path.z(path.length(), 0)));
+        set.put(id(s) + "_star", LineMarker.builder().label(escape(s.name()) + " STAR").line(new Line(points))
                 .lineColor(new Color(0xC2, 0x20, 0x8F, 0.9f)).lineWidth(3).depthTestEnabled(false).centerPosition().build());
     }
 

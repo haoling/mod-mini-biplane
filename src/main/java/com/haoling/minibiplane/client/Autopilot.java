@@ -1,5 +1,6 @@
 package com.haoling.minibiplane.client;
 
+import com.haoling.minibiplane.ApproachPath;
 import com.haoling.minibiplane.MiniBiplaneEntity;
 import immersive_aircraft.client.AircraftInput;
 import immersive_aircraft.client.KeyBindings;
@@ -19,7 +20,7 @@ public final class Autopilot {
     /** 秒速（ブロック）から、実機の大きさに直した時速への換算。1 ブロック = 約 7.7 m（雲の 130 ブロックを 1,000 m とみなす）。 */
     public static final double KMH = 1000.0 / 130.0 * 3.6;
     public static final int MIN_SPEED = 110, MAX_SPEED = 150;
-    public static final int MIN_ALTITUDE = -64, MAX_ALTITUDE = 400;
+    public static final int MIN_ALTITUDE = -64, MAX_ALTITUDE = 400, CRUISE = 120;
 
     /** 自動操縦の旋回の強さ。1 が手動の最大。 */
     private static final float MAX_TURN = 0.25f;
@@ -34,7 +35,7 @@ public final class Autopilot {
     private static Autopilot current;
 
     private final MiniBiplaneEntity plane;
-    public int speed = MAX_SPEED, heading, altitude = 120;
+    public int speed = MAX_SPEED, heading, altitude = CRUISE;
     public boolean holdSpeed, holdHeading, holdAltitude, takeoff;
     public float inputX, inputY, inputZ;
 
@@ -50,6 +51,11 @@ public final class Autopilot {
     public BlockPos ils;
     /** approach: ILS へ自動で進入する。localizer / glide: コース・降下角に乗った。rollout: 接地して減速中。 */
     public boolean approach, localizer, glide, flare, rollout;
+    /** 進入経路の、曲がるコースの上を飛んでいる。left は接地点までの残りの道のり。 */
+    private boolean curving;
+    private double left;
+    private ApproachPath path;
+    private VorStation pathFor;
     /** 進入の速さ。 */
     private static final int APPROACH_SPEED = 120;
     /** 接地点からこれより低くなったら、降下をゆるめる。 */
@@ -137,7 +143,7 @@ public final class Autopilot {
     }
 
     private void cancelApproach() {
-        approach = localizer = glide = flare = rollout = false;
+        approach = localizer = glide = flare = rollout = curving = false;
     }
 
     @Nullable
@@ -145,20 +151,49 @@ public final class Autopilot {
         return ils == null ? null : VorClient.at(ils);
     }
 
-    /** 進入コースから何度ずれているか。右にいれば正。 */
+    /** 選んだ ILS の進入コース。局の一覧が届くたびに作り直す。 */
+    ApproachPath path(VorStation s) {
+        if (pathFor != s) {
+            pathFor = s;
+            path = ApproachPath.of(s, VorClient::at);
+        }
+        return path;
+    }
+
+    /** 接地点までの道のり。 */
+    private double remaining(VorStation s) {
+        return curving ? left : s.along(plane.getX(), plane.getZ());
+    }
+
+    private double cross(VorStation s) {
+        return curving ? path(s).cross(plane.getX(), plane.getZ(), left) : s.cross(plane.getX(), plane.getZ());
+    }
+
+    /** 降下の線より何ブロック高いか。 */
+    private double above(VorStation s) {
+        return plane.getY() - s.pos().getY() - remaining(s) * s.slopeTan();
+    }
+
+    /** 進入コースから何度ずれているか。右にいれば正。曲がるコースでは、5 ブロックを計器の点 1 つ分とする。 */
     public double localizerAngle(VorStation s) {
+        if (curving) {
+            return cross(s) / 4;
+        }
         return Math.toDegrees(Math.atan2(s.cross(plane.getX(), plane.getZ()), s.along(plane.getX(), plane.getZ())));
     }
 
     /** 接地点から見上げた機体の角度と、降下角との差。高すぎれば正。 */
     public double glideAngle(VorStation s) {
+        if (curving) {
+            return above(s) / 3 * s.slope() / 80.0;
+        }
         double along = Math.max(5, s.along(plane.getX(), plane.getZ()));
         return Math.toDegrees(Math.atan2(plane.getY() - s.pos().getY(), along)) - s.slope() / 10.0;
     }
 
     /** 接地点の手前で、コースの電波が届く扇形（左右 35 度）の中にいるか。 */
     public boolean onFinal(VorStation s) {
-        return received(s) && s.along(plane.getX(), plane.getZ()) > 0 && Math.abs(localizerAngle(s)) <= 35;
+        return curving || received(s) && s.along(plane.getX(), plane.getZ()) > 0 && Math.abs(localizerAngle(s)) <= 35;
     }
 
     /** APP ボタン。経路があれば最後の局まで飛んでから、なければすぐに進入を始める。 */
@@ -191,6 +226,28 @@ public final class Autopilot {
     @Nullable
     private Float approachYaw(VorStation s) {
         double x = plane.getX(), z = plane.getZ();
+        ApproachPath p = path(s);
+        if (!localizer && p.curved()) {
+            VorStation first = VorClient.at(p.first());
+            if (first == null || !received(first) || nav && !holding) {
+                return null;
+            }
+            nav = holding = false;
+            if (first.distance(x, z) > 15) {
+                return first.yawFrom(x, z);
+            }
+            localizer = curving = true;
+            left = p.length();
+            speed = Math.min(speed, APPROACH_SPEED);
+        }
+        if (curving) {
+            left = p.locate(x, z, left);
+            if (p.curved() && left > p.straight()) {
+                // 曲がり始めが遅れないよう、1 秒半ほど先の向きに合わせる
+                return p.yaw(left - 7) - (float) Mth.clamp(Math.toDegrees(Math.atan2(cross(s), 15)), -45, 45);
+            }
+            curving = false;
+        }
         if (!localizer) {
             if (!received(s) || nav && !holding) {
                 return null;
@@ -212,9 +269,8 @@ public final class Autopilot {
 
     /** 降下角に乗せる。乗るまでは選んだ高度のまま。ずれが大きいまま近づいたら、やめて上昇する。 */
     private void trackGlide(VorStation s) {
-        double along = s.along(plane.getX(), plane.getZ()), height = plane.getY() - s.pos().getY();
-        double off = height - along * s.slopeTan();
-        if (!glide && localizer && Math.abs(s.cross(plane.getX(), plane.getZ())) < 5 && off > -0.5) {
+        double along = remaining(s), height = plane.getY() - s.pos().getY(), off = above(s), cross = Math.abs(cross(s));
+        if (!glide && localizer && cross < 5 && off > -0.5) {
             glide = true;
             speed = Math.min(speed, APPROACH_SPEED);
         }
@@ -222,11 +278,12 @@ public final class Autopilot {
             flare = true;
             speed = MIN_SPEED;
         }
-        if (localizer && !flare && along < 30 && (!glide || Math.abs(off) > 2 || Math.abs(s.cross(plane.getX(), plane.getZ())) > 2)) {
+        if (localizer && !curving && !flare && along < 30 && (!glide || Math.abs(off) > 2 || cross > 2)) {
             cancelApproach();
             speed = MAX_SPEED;
             heading = Math.floorMod(s.course() + 180, 360);
-            altitude = Mth.clamp(s.pos().getY() + 30, MIN_ALTITUDE, MAX_ALTITUDE);
+            // 進入経路があるのは山の近くなので、選んであった高度まで上がる
+            altitude = Mth.clamp(path(s).curved() ? Math.max(altitude, s.pos().getY() + 30) : s.pos().getY() + 30, MIN_ALTITUDE, MAX_ALTITUDE);
             message("minibiplane.go_around");
         }
     }
@@ -413,8 +470,7 @@ public final class Autopilot {
             return Mth.clamp((altitude - plane.getY()) * 0.25, -MAX_DESCENT, MAX_CLIMB);
         }
         double height = plane.getY() - s.pos().getY();
-        double off = height - s.along(plane.getX(), plane.getZ()) * s.slopeTan();
-        double wanted = Mth.clamp(-plane.getDeltaMovement().horizontalDistance() * 20 * s.slopeTan() - off * 0.5, -MAX_DESCENT, 0.3);
+        double wanted = Mth.clamp(-plane.getDeltaMovement().horizontalDistance() * 20 * s.slopeTan() - above(s) * 0.5, -MAX_DESCENT, 0.3);
         return flare ? -0.15 - Math.max(0, height) * 0.2 : wanted;
     }
 

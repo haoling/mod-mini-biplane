@@ -10,6 +10,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,7 +33,8 @@ public final class VorData extends SavedData {
             CompoundTag s = (CompoundTag) t;
             BlockPos pos = BlockPos.of(s.getLong("pos"));
             data.stations.put(pos, new VorStation(pos, s.getString("name"), s.getInt("frequency"),
-                    s.contains("course") ? s.getInt("course") : -1, s.getInt("slope"), s.getInt("runway")));
+                    s.contains("course") ? s.getInt("course") : -1, s.getInt("slope"), s.getInt("runway"),
+                    Arrays.stream(s.getLongArray("star")).mapToObj(BlockPos::of).toList(), s.contains("straight") ? s.getInt("straight") : VorStation.DEFAULT_STRAIGHT));
         }
         return data;
     }
@@ -49,6 +51,8 @@ public final class VorData extends SavedData {
                 s.putInt("course", station.course());
                 s.putInt("slope", station.slope());
                 s.putInt("runway", station.runway());
+                s.putLongArray("star", station.star().stream().mapToLong(BlockPos::asLong).toArray());
+                s.putInt("straight", station.straight());
             }
             list.add(s);
         }
@@ -83,7 +87,7 @@ public final class VorData extends SavedData {
         put(level, new VorStation(pos.immutable(), prefix + n, frequency, course, course < 0 ? 0 : VorStation.DEFAULT_SLOPE, runway));
     }
 
-    void edit(ServerLevel level, BlockPos pos, String name, int frequency, int slope) {
+    void edit(ServerLevel level, BlockPos pos, String name, int frequency, int slope, List<BlockPos> star, int straight) {
         VorStation old = stations.get(pos);
         if (old == null) {
             return;
@@ -96,7 +100,9 @@ public final class VorData extends SavedData {
             frequency = old.frequency();
         }
         put(level, new VorStation(pos, name, frequency / VorStation.FREQUENCY_STEP * VorStation.FREQUENCY_STEP,
-                old.course(), old.ils() ? Math.clamp(slope, VorStation.MIN_SLOPE, VorStation.MAX_SLOPE) : 0, old.runway()));
+                old.course(), old.ils() ? Math.clamp(slope, VorStation.MIN_SLOPE, VorStation.MAX_SLOPE) : 0, old.runway(),
+                old.ils() ? star.stream().distinct().filter(p -> stations.containsKey(p) && !stations.get(p).ils()).limit(VorStation.MAX_STAR).toList() : List.of(),
+                Math.clamp(straight, VorStation.MIN_STRAIGHT, VorStation.MAX_STRAIGHT)));
     }
 
     @Nullable
@@ -121,6 +127,8 @@ public final class VorData extends SavedData {
 
     void remove(ServerLevel level, BlockPos pos) {
         if (stations.remove(pos) != null) {
+            // 無くなった VOR は、ILS の進入経路からも外す
+            stations.replaceAll((p, s) -> s.star().contains(pos) ? s.withApproach(s.slope(), s.star().stream().filter(q -> !q.equals(pos)).toList(), s.straight()) : s);
             changed(level);
         }
     }

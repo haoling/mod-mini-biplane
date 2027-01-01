@@ -32,5 +32,10 @@
   "minibiplane.approach.clear": "障害物なし",
   "minibiplane.approach.partly": "手前 %s ブロックまで障害物なし（その先は未確認）",
   "minibiplane.approach.blocked": "手前 %s ブロックに障害物　降下角 %s° なら越えられる",
-  "minibiplane.approach.hopeless": "手前 %s ブロックに障害物　降下角 10° でも越えられない"
+  "minibiplane.approach.hopeless": "手前 %s ブロックに障害物　降下角 10° でも越えられない",
+  "minibiplane.approach.tight": "曲がりがきつすぎます（VOR を離すか、直線の長さを変える）",
+  "minibiplane.ils.star": "進入経路",
+  "minibiplane.ils.star.none": "まっすぐ入る（通る順に VOR を押す）",
+  "minibiplane.ils.straight": "最後の直線",
+  "minibiplane.ils.total": "コースの長さ %s　最初の高さの目安は Y %s 以下"
 }

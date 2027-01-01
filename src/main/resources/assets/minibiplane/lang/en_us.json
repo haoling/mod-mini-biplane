@@ -32,5 +32,10 @@
   "minibiplane.approach.clear": "Approach clear",
   "minibiplane.approach.partly": "Clear for %s blocks (unseen beyond)",
   "minibiplane.approach.blocked": "Obstacle %s blocks out   Clears at %s°",
-  "minibiplane.approach.hopeless": "Obstacle %s blocks out   Too high even at 10°"
+  "minibiplane.approach.hopeless": "Obstacle %s blocks out   Too high even at 10°",
+  "minibiplane.approach.tight": "Turn too tight (move the VOR or change the final length)",
+  "minibiplane.ils.star": "STAR",
+  "minibiplane.ils.star.none": "Straight in (click VORs in order)",
+  "minibiplane.ils.straight": "Final length",
+  "minibiplane.ils.total": "Course length %s   Start at or below Y %s"
 }

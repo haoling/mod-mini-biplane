@@ -1,5 +1,6 @@
 package com.haoling.minibiplane.client;
 
+import com.haoling.minibiplane.ApproachPath;
 import com.haoling.minibiplane.MiniBiplaneEntity;
 import com.haoling.minibiplane.VorStation;
 import net.minecraft.client.Minecraft;
@@ -8,6 +9,7 @@ import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 画面右下の地図。B787 の航法画面のように、経路と局を線と記号だけで描く。
@@ -132,6 +134,7 @@ final class RouteMap {
         List<VorStation> all = new ArrayList<>(route);
         if (ils != null) {
             all.add(ils);
+            ils.star().stream().map(VorClient::at).filter(Objects::nonNull).forEach(all::add);
         }
         if (all.isEmpty()) {
             VorClient.nearest(planeX, planeZ).stream().limit(3).forEach(all::add);
@@ -211,11 +214,15 @@ final class RouteMap {
         }
     }
 
-    /** 滑走路と、手前 300 ブロックの進入コース。 */
+    /** 滑走路と、進入コース。 */
     private void runway(VorStation s, int color) {
         double a = Math.toRadians(s.course()), sin = Math.sin(a), cos = Math.cos(a), x = s.pos().getX() + 0.5, z = s.pos().getZ() + 0.5;
-        for (int i = 0; i < 300; i += 30) {
-            segment(x + sin * i, z - cos * i, x + sin * (i + 15), z - cos * (i + 15), color);
+        ApproachPath path = color == WHITE ? ap.path(s) : ApproachPath.of(s, VorClient::at);
+        for (int i = 0; i < path.length(); i += 30) {
+            // 曲がる所も崩れないよう、15 ブロックの破線を半分に分けて描く
+            for (int j = i; j < i + 15 && j < path.length(); j += 5) {
+                segment(path.x(j, 0), path.z(j, 0), path.x(j + 5, 0), path.z(j + 5, 0), color);
+            }
         }
         // 縮めると見えなくなるので、滑走路は最低限の大きさで描く
         double length = Math.max(s.runway() == 0 ? 40 : s.runway(), 0.03 * unit / scale), side = Math.max(2.5, 0.004 * unit / scale);

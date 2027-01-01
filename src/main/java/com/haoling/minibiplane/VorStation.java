@@ -1,5 +1,6 @@
 package com.haoling.minibiplane;
 
+import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
@@ -7,12 +8,15 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.Mth;
 
+import java.util.List;
+
 /**
  * 設置した VOR 局、または滑走路の ILS。周波数は 10 kHz 単位の整数（11300 = 113.00 MHz）。
  * course は ILS の着陸の向き（マイクラの yaw、0〜359）で、VOR なら -1。slope は ILS の降下角（0.1 度単位）。
+ * star は ILS の進入経路で、通る順に並べた VOR の場所。空なら、まっすぐ入る。straight は経路の最後の角から接地点までの距離。
  * runway は滑走路キットで敷いた滑走路の長さで、ILS だけ、または VOR なら 0。
  */
-public record VorStation(BlockPos pos, String name, int frequency, int course, int slope, int runway) {
+public record VorStation(BlockPos pos, String name, int frequency, int course, int slope, int runway, List<BlockPos> star, int straight) {
     /** 滑走路の片側の幅（中心の列を除く）と、手前の端から接地点までの距離。 */
     public static final int RUNWAY_SIDE = 2, TOUCHDOWN = 12;
     public static final int MIN_SLOPE = 30, MAX_SLOPE = 100, DEFAULT_SLOPE = 50;
@@ -21,14 +25,33 @@ public record VorStation(BlockPos pos, String name, int frequency, int course, i
     public static final int MIN_FREQUENCY = 10800, MAX_FREQUENCY = 11795, FREQUENCY_STEP = 5;
     public static final int MAX_NAME = 8;
 
-    public static final StreamCodec<FriendlyByteBuf, VorStation> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, VorStation::pos,
-            ByteBufCodecs.stringUtf8(64), VorStation::name,
-            ByteBufCodecs.VAR_INT, VorStation::frequency,
-            ByteBufCodecs.VAR_INT, VorStation::course,
-            ByteBufCodecs.VAR_INT, VorStation::slope,
-            ByteBufCodecs.VAR_INT, VorStation::runway,
-            VorStation::new);
+    public static final int MIN_STRAIGHT = 80, MAX_STRAIGHT = 900, DEFAULT_STRAIGHT = 200, MAX_STAR = 8;
+    static final StreamCodec<ByteBuf, List<BlockPos>> STAR_CODEC = BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_STAR));
+
+    public static final StreamCodec<FriendlyByteBuf, VorStation> CODEC = StreamCodec.of((buf, s) -> {
+        buf.writeBlockPos(s.pos);
+        buf.writeUtf(s.name, 64);
+        buf.writeVarInt(s.frequency);
+        buf.writeVarInt(s.course);
+        buf.writeVarInt(s.slope);
+        buf.writeVarInt(s.runway);
+        STAR_CODEC.encode(buf, s.star);
+        buf.writeVarInt(s.straight);
+    }, buf -> new VorStation(buf.readBlockPos(), buf.readUtf(64), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), STAR_CODEC.decode(buf), buf.readVarInt()));
+
+    public VorStation {
+        star = List.copyOf(star);
+    }
+
+    /** 進入経路の無い局。 */
+    public VorStation(BlockPos pos, String name, int frequency, int course, int slope, int runway) {
+        this(pos, name, frequency, course, slope, runway, List.of(), DEFAULT_STRAIGHT);
+    }
+
+    /** 降下角と進入経路だけを変えたもの。 */
+    public VorStation withApproach(int slope, List<BlockPos> star, int straight) {
+        return new VorStation(pos, name, frequency, course, slope, runway, star, straight);
+    }
 
     /** 局より高く飛ぶほど遠くまで届く。同じ高さで 500 ブロック、雲の高さ（130 ブロック上）で 2,000 ブロック。 */
     public static double range(double height) {
