@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** ILS の名前・周波数・降下角と、進入経路（STAR）・出発経路（SID）を決める画面。変えるたびに、コースが地形に当たらないかを調べて出す。 */
+/** ILS の名前・周波数・降下角と、進入経路（STAR）・出発経路（SID）を決める画面。閉じたときに保存するので、取り消しは無い。変えるたびに、コースが地形に当たらないかを調べて出す。 */
 public class IlsScreen extends Screen {
     private static final int W = 240, NEAR = 8;
     private final VorStation station;
@@ -25,7 +25,6 @@ public class IlsScreen extends Screen {
     private int sidAltitude;
     private final List<VorStation> nearby;
     private EditBox name, frequency, slope, straight;
-    private Button done;
     private int left, top;
     private IlsGuide.Approach result;
 
@@ -45,7 +44,6 @@ public class IlsScreen extends Screen {
     protected void init() {
         left = (width - W) / 2;
         top = Math.max(2, height / 2 - 118);
-        done = Button.builder(CommonComponents.GUI_DONE, b -> save()).bounds(left, top + 212, W / 2 - 2, 20).build();
         name = box(name, 16, "minibiplane.vor.name", VorStation.MAX_NAME, station.name());
         frequency = box(frequency, 38, "minibiplane.vor.frequency", 6, station.frequencyText());
         slope = box(slope, 60, "minibiplane.ils.slope", 4, station.slopeText());
@@ -56,8 +54,7 @@ public class IlsScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal(s.name()), b -> toggle(s)).bounds(left + i % 4 * 60, top + 106 + i / 4 * 18, 59, 16).build());
         }
         straight = box(straight, 146, "minibiplane.ils.straight", 3, Integer.toString(station.straight()));
-        addRenderableWidget(done);
-        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(left + W / 2 + 2, top + 212, W / 2 - 2, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).bounds(left, top + 212, W, 20).build());
         setInitialFocus(name);
         validate();
     }
@@ -102,11 +99,10 @@ public class IlsScreen extends Screen {
         if (straight == null) {
             return;
         }
-        boolean frequencyOk = VorScreen.parseFrequency(frequency.getValue()) >= 0, slopeOk = parseSlope() >= 0, straightOk = parseStraight() >= 0;
-        frequency.setTextColor(frequencyOk ? 0xE0E0E0 : 0xFF5555);
+        boolean slopeOk = parseSlope() >= 0, straightOk = parseStraight() >= 0;
+        frequency.setTextColor(VorScreen.parseFrequency(frequency.getValue()) >= 0 ? 0xE0E0E0 : 0xFF5555);
         slope.setTextColor(slopeOk ? 0xE0E0E0 : 0xFF5555);
         straight.setTextColor(straightOk ? 0xE0E0E0 : 0xFF5555);
-        done.active = frequencyOk && slopeOk && straightOk && !name.getValue().isBlank();
         result = slopeOk && straightOk && minecraft.level != null ? IlsGuide.survey(minecraft.level, station.withApproach(parseSlope(), star, parseStraight()), false) : null;
         sidAltitude = -1000;
         VorStation from = station;
@@ -120,15 +116,19 @@ public class IlsScreen extends Screen {
         }
     }
 
-    private void save() {
-        PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), name.getValue(), VorScreen.parseFrequency(frequency.getValue()), parseSlope(), star, parseStraight(), List.of(), sid));
-        onClose();
+    /** 正しくない値は、元のままにする（名前と周波数はサーバーが戻す）。 */
+    @Override
+    public void onClose() {
+        int s = parseSlope(), l = parseStraight();
+        PacketDistributor.sendToServer(new VorNetwork.Edit(station.pos(), name.getValue(), VorScreen.parseFrequency(frequency.getValue()),
+                s < 0 ? station.slope() : s, star, l < 0 ? station.straight() : l, List.of(), sid));
+        super.onClose();
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        if ((key == 257 || key == 335) && done.active) {
-            save();
+        if (key == 257 || key == 335) {
+            onClose();
             return true;
         }
         return super.keyPressed(key, scan, modifiers);
